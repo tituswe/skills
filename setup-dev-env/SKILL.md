@@ -50,6 +50,7 @@ When a command needs a password or a GUI (`sudo`, an installer, a terminal's pre
    | Alt+T, then Alt+1 | new tab in the same directory, back to tab 1; the selected tab is blue |
    | Alt+arrows | move between panes; Left/Right at the edge changes tab |
    | Alt+W once, wait 2 s, then Alt+W twice | first press only shows a prompt; the double press closes the pane |
+   | Alt+T, then Alt+R, then `<` and Esc | a yellow CONFIG tag shows; `<` moves the tab left; Esc leaves the mode |
    | Start `claude` in a new tab and give it a task | within ~5 s the tab takes the session's title |
    | In that session, `/team` | the team panel opens beside the chat; `/team` again closes it |
    | `/team`, then Alt+E, then Esc | Alt+E puts the keyboard on the panel; Esc returns to the prompt |
