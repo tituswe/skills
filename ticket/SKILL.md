@@ -20,7 +20,7 @@ Turns a spec or a description into the tickets that fulfil it: one ticket when t
 
 ## Format
 
-Title: names the failure or the outcome, 10 words max.
+Title: names the outcome, 10 words max.
 
 ```markdown
 ## Problem
@@ -56,7 +56,7 @@ Skip Notes when empty.
 
 ## Example
 
-Title: **Discount codes are ignored at checkout**
+Title: **Checkout charges the discounted total**
 
 ```markdown
 ## Problem
