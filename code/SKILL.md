@@ -46,7 +46,7 @@ Change only what the work needs. Update the docs the change affects.
 
 - **Bug fix:** a test that goes red before the fix and green after. Keep both runs' output.
 - **New behaviour:** tests at each level the change touches (unit, integration, end-to-end), in the repo's patterns. Each "Done when" line maps to a test. Where the repo has no setup for a level, say so in the hand-off.
-- **UI change:** load the browser skill, start the dev server from the worktree, and click through every flow the work touches, including empty and error states. Take before and after screenshots.
+- **UI change:** load the browser skill, start the dev server from the worktree, and click through every flow the work touches, including empty and error states. Take before and after screenshots; they go inline in the PR body (see the `pr` skill).
 - **Every change:** run every check the repo's docs list (typecheck, lint, tests).
 
 Save the proof (test output, screenshots) outside the repo. Done when every "Done when" line has proof and every check is green. On red, go back to 4.
