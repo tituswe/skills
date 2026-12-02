@@ -29,7 +29,8 @@ Say what changes for the user or the product, in the domain words from `GLOSSARY
 
 ## Evidence
 
-- **UI change:** a before and an after screenshot, with the change boxed or highlighted. More screens go in a PR comment, linked in one line.
+- **UI change:** a before and an after screenshot, with the change boxed or highlighted, shown inline in the body. More screens go in a PR comment, linked in one line.
+- **Hosting images:** upload with the GitHub CLI's `--attach` flag (`gh pr create`, `gh pr edit` or `gh pr comment`, `gh` 2.99 or newer). Reference each file by its local path, e.g. `![After](./after.png)`, and `gh` swaps in the hosted URL. A link to a tracker, a drive or a local path doesn't count as evidence: the reviewer sees the image on the PR itself. Copies elsewhere (a ticket's attachments) are fine as well, never instead.
 - **No UI:** one plain line for each: what happened before, what happens now. Name the one test that proves it, if there is one.
 
 ## Merge Danger
