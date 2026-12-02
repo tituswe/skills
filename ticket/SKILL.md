@@ -20,7 +20,7 @@ Turns a spec or a description into the tickets that fulfil it: one ticket when t
 
 ## Format
 
-Title: what the ticket does, stated as its outcome once done: the effect a person will see, not today's problem ("Checkout charges the discounted total", not "Discount codes are ignored at checkout"). 10 words max. The Problem section carries the failure.
+Title: names the outcome, 10 words max.
 
 ```markdown
 ## Problem
