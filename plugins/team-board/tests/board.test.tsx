@@ -762,9 +762,35 @@ test('work with no ticket ID is working, not coding; idle and done rows take one
   expect(await text(/^Idle ·/)).toBe('Idle · 1')
   expect(await text(/^Lead$/)).toBe('Lead')
   expect((await ui.find({ type: 'Text', text: /^Working/ }))?.props.dimColor).toBe(true)
-  expect((await ui.findAll({ type: 'Box' })).some(box => box.props.gap === 1)).toBe(true)
+  expect((await ui.findAll({ type: 'Box' })).some(box => box.props.gap === 1)).toBe(false)
   expect(await text(/waiting for a message/)).toBeUndefined()
   expect(await text(/^PRs:/)).toBeUndefined()
   expect(await text(/merged$/)).toBeUndefined() // no repo: no header
+  await ui.unmount()
+})
+
+test('one-line rows stack tight; a two-line row keeps a blank line beside it', async ($, on) => {
+  const TEAM: AgentInfo[] = [
+    { id: 'a1', teammateId: 'idle-a@team', name: 'idle-a', description: 'demo', type: 'teammate', status: 'idle' },
+    { id: 'a2', teammateId: 'idle-b@team', name: 'idle-b', description: 'demo', type: 'teammate', status: 'idle' },
+    { id: 'a3', teammateId: 'busy-a@team', name: 'busy-a', description: 'demo', type: 'teammate', status: 'running' },
+    { id: 'a4', teammateId: 'busy-b@team', name: 'busy-b', description: 'demo', type: 'teammate', status: 'running' },
+  ]
+  on('command.register', () => ({ value: { command: 'team' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [] }))
+  on('agent.list', () => ({ value: TEAM }))
+  on('process.run', () => ({
+    value: { exitCode: 1, stdout: '', stderr: 'fatal: not a git repository', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  await $.command.run({ command: 'team', args: '', ...RUN })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // Each row sits in a Box whose marginTop is the blank line above it, in order:
+  // Working (busy-a, busy-b), then Idle (idle-a, idle-b), then the usage line.
+  const names = (await ui.findAll({ type: 'Text', text: /^(idle|busy)-[ab]$/ })).map(t => t.text)
+  expect(names).toEqual(['busy-a', 'busy-b', 'idle-a', 'idle-b'])
+  const margins = (await ui.findAll({ type: 'Box' })).map(box => box.props.marginTop).filter(m => m !== undefined)
+  expect(margins.slice(0, 4)).toEqual([0, 1, 0, 0]) // busy-b apart from busy-a; idle-b tight under idle-a
   await ui.unmount()
 })
