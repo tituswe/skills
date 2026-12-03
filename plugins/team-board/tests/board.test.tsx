@@ -664,3 +664,29 @@ test('when the account usage fails, the session figures stand in and the panel s
   expect(await text(/unavailable/)).toContain('HTTP 401')
   await ui.unmount()
 })
+
+test('docked, the panel sits in a rounded box that fits its rule; inline, the seat frames it', async ($, on) => {
+  on('command.register', () => ({ value: { command: 'team' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [] }))
+  on('agent.list', () => ({ value: [] }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.run', () => ({
+    value: { exitCode: 1, stdout: '', stderr: 'no repo', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200_000 }, rateLimits: [] } }))
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const docked = await ui.find({ type: 'Box' })
+  expect(docked?.props.borderStyle).toBe('round')
+  // 48 columns less the box's 5: the rule fills the box.
+  expect((await ui.find({ type: 'Text', text: /^─+$/ }))?.text.length).toBe(43)
+  await ui.unmount()
+
+  ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement: 'inline' }, surface: 'terminal' })
+  expect((await ui.find({ type: 'Box' }))?.props.borderStyle).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /^─+$/ }))?.text.length).toBe(47)
+  await ui.unmount()
+})

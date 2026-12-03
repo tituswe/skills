@@ -7,6 +7,13 @@ const PANE = 'team-board'
 const TITLE = 'Team'
 /** How every open asks for the panel. Transparent: it shares the chat's background. */
 const PANE_ARGS = { id: PANE, title: TITLE, backgroundColor: 'transparent' } as const
+/**
+ * Docked, the panel sits in a dim rounded box, a column clear of the dock's own
+ * divider. BOX_INSET is the columns that costs: the gap, the border and a space
+ * inside, each side.
+ */
+const BOX = { borderStyle: 'round', borderDimColor: true, paddingX: 1, marginLeft: 1 } as const
+const BOX_INSET = 5
 /** The activity key of the session's own loop: the lead. */
 const LEAD = 'main'
 const AGENT_POLL_MS = 3_000
@@ -734,8 +741,13 @@ export const register: Register = on => {
       </Box>
     )
 
+    // Docked, the panel fills the pane's height in its box, so usage sits flush at
+    // the foot; inline, the frame (the seat's own border) fits the tree.
+    const isDocked = e.props.placement === 'dock'
+
     // Plan usage, at the foot: claude.ai's usage page in the panel's width.
-    const barWidth = Math.max(10, e.props.bodyColumns - 1)
+    // Boxed, the bars fill the box; inline, they stop a column short of the edge.
+    const barWidth = Math.max(10, isDocked ? e.props.bodyColumns - BOX_INSET : e.props.bodyColumns - 1)
     const isAccountFresh = state.usageAt !== undefined && now - state.usageAt < ACCOUNT_FRESH_MS
     const pace = paceLine(windows.find(w => w.kind === 'seven_day'), now)
     const usageBlock = (
@@ -773,12 +785,8 @@ export const register: Register = on => {
       </Box>
     )
 
-    // Docked, the panel fills the pane's height so usage sits flush at the foot;
-    // inline, the frame fits the tree, so it stays right under the rows.
-    const isDocked = e.props.placement === 'dock'
-
     return (
-      <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined}>
+      <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined} {...(isDocked ? BOX : {})}>
         {waiting > 0 ? (
           <Box marginBottom={1}>
             <Text color="warning" bold>
