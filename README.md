@@ -62,7 +62,7 @@ stateDiagram-v2
 
 ### Watch the team
 
-Type `/team` to open the panel beside the chat. It shows what each teammate is doing, and its PR, CI and gate. Anyone waiting on you is pinned to the top. Alt+E moves the keyboard to the panel. Esc moves it back.
+Type `/sidebar` to open the panel beside the chat. It shows what each teammate is doing, and its PR, CI and gate. Anyone waiting on you is pinned to the top. Alt+E moves the keyboard to the panel. Esc moves it back.
 
 Every decision you owe comes as a question in the lead's chat: merge a PR, unstick a blocked one, or answer a teammate.
 

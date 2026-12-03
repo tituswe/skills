@@ -586,8 +586,8 @@ async function onMeasure($: Api, list: readonly UsageWindow[]) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
-      name: 'team',
-      description: 'Open or close the team panel; `/team repo <path>` sets the repo its PRs come from',
+      name: 'sidebar',
+      description: 'Open or close the team sidebar; `/sidebar repo <path>` sets the repo its PRs come from',
     })
     const state = await read($, board)
     if (!state.repoDir) await update($, board, b => ({ ...b, repoDir: e.cwd }))
@@ -622,7 +622,7 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'team' }, async ($, e) => {
+  on('command.run', { command: 'sidebar' }, async ($, e) => {
     const [verb, ...rest] = e.args.trim().split(/\s+/)
     if (verb === 'repo') {
       const asked = rest.join(' ')
@@ -633,17 +633,17 @@ export const register: Register = on => {
       await update($, board, b => ({ ...b, repoDir, error: undefined }))
       await refreshPrs($)
       await $.ui.open(PANE_ARGS)
-      return { text: `Team panel PRs now come from ${repoDir}.` }
+      return { text: `Sidebar PRs now come from ${repoDir}.` }
     }
     if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
       await $.ui.close({ id: PANE })
-      return { text: 'Team panel closed.' }
+      return { text: 'Sidebar closed.' }
     }
     const opened = await $.ui.open(PANE_ARGS)
     quietly(refreshAgents($))
     quietly(refreshPrs($))
     quietly(refreshAccountUsage($))
-    return { text: opened.isPlaced ? 'Team panel opened.' : `Team panel waiting: ${opened.reason}` }
+    return { text: opened.isPlaced ? 'Sidebar opened.' : `Sidebar waiting: ${opened.reason}` }
   })
 
   // The panel never gets in an agent's way: activity writes are never awaited
@@ -967,7 +967,7 @@ export const register: Register = on => {
         ) : null}
 
         {state.error ? (
-          <Text color="warning" wrap="truncate-end">PRs: {state.error} {' (/team repo <path>)'}</Text>
+          <Text color="warning" wrap="truncate-end">PRs: {state.error} {' (/sidebar repo <path>)'}</Text>
         ) : null}
 
         {isDocked ? <Box flexGrow={1} /> : null}

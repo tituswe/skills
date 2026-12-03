@@ -60,7 +60,7 @@ const PRS = [
 
 test('the panel shows each teammate, its phase, its activity and its PR', async ($, on) => {
   // Nothing sits beneath the mod: each hook here stands for the engine.
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('agent.list', () => ({ value: AGENTS }))
@@ -74,9 +74,9 @@ test('the panel shows each teammate, its phase, its activity and its PR', async 
   on('tool.call', () => ({ result: {} }))
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  // `/team` refreshes agents and PRs; `/team repo` waits for the PR fetch.
-  await $.command.run({ command: 'team', args: '', ...RUN })
-  await $.command.run({ command: 'team', args: 'repo /repo', ...RUN })
+  // `/sidebar` refreshes agents and PRs; `/sidebar repo` waits for the PR fetch.
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: 'repo /repo', ...RUN })
   await $.tool.call({ tool: 'Bash', command: 'npm test', description: 'Run the server tests', agentId: 'a1' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -96,7 +96,7 @@ test('the panel shows each teammate, its phase, its activity and its PR', async 
 })
 
 test('the name whose conversation is in view is highlighted, the lead included', async ($, on) => {
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('agent.list', () => ({ value: AGENTS }))
   on('ui.panes', () => ({ value: [] }))
@@ -104,7 +104,7 @@ test('the name whose conversation is in view is highlighted, the lead included',
   on('process.run', () => ({
     value: { exitCode: 1, stdout: '', stderr: 'not a repo', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
 
   const highlighted = async (view: { agentId?: string }) => {
     const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, view }, surface: 'terminal' })
@@ -121,10 +121,10 @@ test('the name whose conversation is in view is highlighted, the lead included',
   expect((await highlighted({ agentId: 'a3' })).lit).toEqual(['abc-498'])
 })
 
-test('/team opens the panel, and closes it when it is open', async ($, on) => {
+test('/sidebar opens the panel, and closes it when it is open', async ($, on) => {
   let isOpen = false
   let background: unknown
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', ($, e) => {
     isOpen = true
     background = e.backgroundColor
@@ -144,14 +144,14 @@ test('/team opens the panel, and closes it when it is open', async ($, on) => {
     value: { exitCode: 1, stdout: '', stderr: 'not a repo', isStdoutTruncated: false, isStderrTruncated: false },
   }))
 
-  const opened = await $.command.run({ command: 'team', args: '', ...RUN })
+  const opened = await $.command.run({ command: 'sidebar', args: '', ...RUN })
   expect(isOpen).toBe(true)
   expect(background).toBe('transparent')
-  expect(JSON.stringify(opened)).toContain('Team panel opened.')
+  expect(JSON.stringify(opened)).toContain('Sidebar opened.')
 
-  const closed = await $.command.run({ command: 'team', args: '', ...RUN })
+  const closed = await $.command.run({ command: 'sidebar', args: '', ...RUN })
   expect(isOpen).toBe(false)
-  expect(JSON.stringify(closed)).toContain('Team panel closed.')
+  expect(JSON.stringify(closed)).toContain('Sidebar closed.')
 })
 
 test('the activity line says what a teammate is doing now', () => {
@@ -196,7 +196,7 @@ test('a model request streams through unchanged, and the panel follows it', asyn
   on('process.run', () => ({
     value: { exitCode: 1, stdout: '', stderr: 'no repo', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
 
   const stream = $.turn.step({ turnId: 't1', index: 0, model: 'm', messageCount: 1, agentId: 'a1' })
   const seen: unknown[] = []
@@ -212,7 +212,7 @@ test('a model request streams through unchanged, and the panel follows it', asyn
   expect(seen).toEqual([...CHUNKS])
   expect(result).toEqual(RESULT)
 
-  await $.command.run({ command: 'team', args: '', ...RUN }) // loads the agent list
+  await $.command.run({ command: 'sidebar', args: '', ...RUN }) // loads the agent list
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /preparing/ }))?.text).toContain('preparing Bash…')
   await ui.unmount()
@@ -283,7 +283,7 @@ test('teammates waiting on you come first, each marked yellow', async ($, on) =>
     await answered
     return { result: {} }
   })
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
@@ -293,11 +293,11 @@ test('teammates waiting on you come first, each marked yellow', async ($, on) =>
       : { value: { exitCode: 0, stdout: '/repo\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } },
   )
 
-  await $.command.run({ command: 'team', args: 'repo /repo', ...RUN })
-  await $.command.run({ command: 'team', args: '', ...RUN }) // loads the agent list
+  await $.command.run({ command: 'sidebar', args: 'repo /repo', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN }) // loads the agent list
   const asking = $.tool.call({ tool: 'AskUserQuestion', questions: [], agentId: 'a1' })
-  // A round trip through the mod (`/team repo` with no path only reports), so the call's activity write lands first.
-  await $.command.run({ command: 'team', args: 'repo', ...RUN })
+  // A round trip through the mod (`/sidebar repo` with no path only reports), so the call's activity write lands first.
+  await $.command.run({ command: 'sidebar', args: 'repo', ...RUN })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const marks = await ui.findAll({ type: 'Text', text: /^✻ $/ })
@@ -342,7 +342,7 @@ test("the lead's question shows in the panel, on its own line and on the row of 
     return { result: {} }
   })
   on('classic.PermissionRequest', () => ({}))
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
@@ -351,8 +351,8 @@ test("the lead's question shows in the panel, on its own line and on the row of 
       ? { value: { exitCode: 0, stdout: JSON.stringify(READY), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       : { value: { exitCode: 0, stdout: '/repo\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } },
   )
-  await $.command.run({ command: 'team', args: 'repo /repo', ...RUN })
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: 'repo /repo', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
 
   const asking = $.tool.call({
     tool: 'AskUserQuestion',
@@ -363,7 +363,7 @@ test("the lead's question shows in the panel, on its own line and on the row of 
   })
   // The question's own dialog must not turn it into `waiting for approval`.
   await $.classic.PermissionRequest({ tool_name: 'AskUserQuestion', tool_input: {} })
-  await $.command.run({ command: 'team', args: 'repo', ...RUN }) // a round trip, so the writes land
+  await $.command.run({ command: 'sidebar', args: 'repo', ...RUN }) // a round trip, so the writes land
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
@@ -389,14 +389,14 @@ test('only a real approval dialog marks an agent as waiting on you', async ($, o
   // so an ask auto mode settles without a dialog can't be played here.
   on('tool.call', () => ({ result: {} }))
   on('classic.PermissionRequest', () => ({}))
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
   on('process.run', () => ({
     value: { exitCode: 1, stdout: '', stderr: 'no repo', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  await $.command.run({ command: 'team', args: '', ...RUN }) // loads the agent list
+  await $.command.run({ command: 'sidebar', args: '', ...RUN }) // loads the agent list
   const header = async () => {
     const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
     const marks = await ui.findAll({ type: 'Text', text: /^✻ $/ })
@@ -410,13 +410,13 @@ test('only a real approval dialog marks an agent as waiting on you', async ($, o
 
   // A real dialog: the agent waits on you until the call ends.
   await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: {}, agent_id: 'a1' })
-  await $.command.run({ command: 'team', args: 'repo', ...RUN }) // a round trip, so the write lands
+  await $.command.run({ command: 'sidebar', args: 'repo', ...RUN }) // a round trip, so the write lands
   const asking = await header()
   expect(asking.found).toBe(true)
   expect(asking.line).toContain('Waiting for approval: Bash')
 
   await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files', agentId: 'a1' })
-  await $.command.run({ command: 'team', args: 'repo', ...RUN })
+  await $.command.run({ command: 'sidebar', args: 'repo', ...RUN })
   const after = await header()
   expect(after.found).toBeUndefined()
   expect(after.line).toContain('running: List files ✓')
@@ -474,7 +474,7 @@ test('the panel fetches checks for open PRs only, and says when gh output is cut
   }]
   const calls: string[][] = []
   let isCutOff = false
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
@@ -490,8 +490,8 @@ test('the panel fetches checks for open PRs only, and says when gh output is cut
     }
   })
 
-  await $.command.run({ command: 'team', args: 'repo /repo', ...RUN })
-  await $.command.run({ command: 'team', args: '', ...RUN }) // loads the agent list
+  await $.command.run({ command: 'sidebar', args: 'repo /repo', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN }) // loads the agent list
   const all = calls.find(argv => argv.includes('all'))
   expect(all?.join(' ')).not.toContain('statusCheckRollup')
   expect(calls.find(argv => argv.includes('open'))?.join(' ')).toContain('statusCheckRollup')
@@ -503,7 +503,7 @@ test('the panel fetches checks for open PRs only, and says when gh output is cut
   await ui.unmount()
 
   isCutOff = true
-  await $.command.run({ command: 'team', args: 'repo /repo', ...RUN })
+  await $.command.run({ command: 'sidebar', args: 'repo /repo', ...RUN })
   ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /^PRs:/ }))?.text).toContain('output was cut off')
   await ui.unmount()
@@ -543,7 +543,7 @@ test('plan usage: reset times, percentages, bars and the weekly pace', () => {
 test('the panel shows plan usage at its foot, and follows the engine\'s measurements', async ($, on) => {
   const inFiveHours = new Date(Date.now() + 2 * 3_600_000).toISOString()
   const inThreeDays = new Date(Date.now() + 3 * 86_400_000).toISOString()
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: [] }))
@@ -565,7 +565,7 @@ test('the panel shows plan usage at its foot, and follows the engine\'s measurem
   on('session.measure', (_, e) => ({ changed: e.changed }))
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
@@ -606,7 +606,7 @@ test('the account usage body becomes the session and weekly windows', () => {
 test('the open panel shows the account usage, and it outranks the session figures', async ($, on) => {
   const fetched: Array<{ url: string; auth?: string }> = []
   let body = ACCOUNT_BODY(76, 42)
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [{ id: 'team-board', title: 'Team', isShown: true, isFocused: false, isPlaced: true }] }))
   on('ui.close', () => ({ value: undefined }))
@@ -643,7 +643,7 @@ test('the open panel shows the account usage, and it outranks the session figure
 })
 
 test('when the account usage fails, the session figures stand in and the panel says why', async ($, on) => {
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [{ id: 'team-board', title: 'Team', isShown: true, isFocused: false, isPlaced: true }] }))
   on('agent.list', () => ({ value: [] }))
@@ -696,7 +696,7 @@ test('the header counts merged work and gives way on a short pane; done rows ope
   const LIST = [
     { number: 380, title: 'feat (ABC-480)', headRefName: 'feat/abc-480', state: 'MERGED', isDraft: false, statusCheckRollup: [] },
   ]
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
@@ -705,8 +705,8 @@ test('the header counts merged work and gives way on a short pane; done rows ope
       ? { value: { exitCode: 0, stdout: JSON.stringify(LIST), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       : { value: { exitCode: 0, stdout: '/work/booking-app\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } },
   )
-  await $.command.run({ command: 'team', args: 'repo /work/booking-app', ...RUN })
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: 'repo /work/booking-app', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
@@ -740,7 +740,7 @@ test('work with no ticket ID is working, not coding; idle and done rows take one
     { id: 'a1', teammateId: 'demo-working@team', name: 'demo-working', description: 'demo', type: 'teammate', status: 'running', startTime: Date.now() - 60_000 },
     { id: 'a2', teammateId: 'demo-idle@team', name: 'demo-idle', description: 'demo', type: 'teammate', status: 'idle' },
   ]
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
@@ -749,7 +749,7 @@ test('work with no ticket ID is working, not coding; idle and done rows take one
   on('process.run', () => ({
     value: { exitCode: 1, stdout: '', stderr: 'failed to run git: fatal: not a git repository (or any of the parent directories): .git', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
   await $.tool.call({ tool: 'Bash', command: 'npm test', description: 'Run the tests', agentId: 'a1' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -781,14 +781,14 @@ test('one-line rows stack tight; a two-line row keeps a blank line beside it', a
     { id: 'a3', teammateId: 'busy-a@team', name: 'busy-a', description: 'demo', type: 'teammate', status: 'running' },
     { id: 'a4', teammateId: 'busy-b@team', name: 'busy-b', description: 'demo', type: 'teammate', status: 'running' },
   ]
-  on('command.register', () => ({ value: { command: 'team' } }))
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [] }))
   on('agent.list', () => ({ value: TEAM }))
   on('process.run', () => ({
     value: { exitCode: 1, stdout: '', stderr: 'fatal: not a git repository', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   // Each row sits in a Box whose marginTop is the blank line above it, in order:
