@@ -3,23 +3,28 @@
 A Claude Code panel beside the chat that shows your agent team at a glance: who waits on you, what each teammate is doing, and its PR. It reads like Claude Code's own agent view: the same marks, colors and row shape.
 
 ```
- booking-app                          1 of 4 merged
+ booking-app                          1 of 5 merged
  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+ Needs you · 2
  ✻ abc-497-empty-input                          12m
    Ready to merge                              #392
+
  ✻ abc-501-date-picker                           9m
    Native date input on mobile, or keep ours?
 
+ Working · 1
  ✽ abc-479-widget                               31m
    Fixing · running: Run the server tests      #391
- ✽ abc-503-auth-copy                            14m
-   Coding · editing login.tsx
 
+ Idle · 1
+ ✻ abc-503-auth-copy                           idle
+
+ Lead
  ✽ lead
    Reviewing #393 · 3 agents
 
- ✓ 1 done ›
+ Done · 1 ›
 
  Session 56% · Week 40% · on track
 ```
@@ -29,7 +34,8 @@ A Claude Code panel beside the chat that shows your agent team at a glance: who 
 - **Each teammate in two lines** while it works or waits on you: its mark, name and age; then its phase and what it is doing, or what it asks of you, with its PR's number on the right. Color sits on the mark and the PR number alone. An idle teammate with no PR, and a finished one, take one line.
 - **The name in view** (whose conversation is on screen) is bold, as in Claude Code's own agent list.
 - **Marks**, as agent view draws them: yellow `✻` waits on you, `✽` in Claude's color is working, a dim `✻` is idle. Waiting on you comes first, then working, then idle. Alphabetical within a group.
-- **Done teammates** (merged, closed or ended) fold into one `✓ N done` line. Press it to show them. A teammate whose conversation is on screen keeps its row.
+- **Groups**: Needs you, Working, Idle, Lead and Done, each under a dim title and its count, with a blank line between rows.
+- **Done teammates** (merged, closed or ended) fold into the `Done · N` title. Press it to show them. A teammate whose conversation is on screen keeps its row.
 - **What each is doing now**: `thinking…`, `writing a reply…`, `editing booking.ts`, `running: … · 1m 23s`, `waiting on lead`. Ticket work with no PR yet reads `Coding`; other work shows only what it does.
 - **Its PR**, the one its spawn description names (`Look after PR 401`), else matched by the ticket ID in the teammate's name (`abc-479-widget` → a branch or title holding `ABC-479`). Its number is green when CI and the `pr-review` gate pass, yellow while anything waits, fails or conflicts, purple once merged, grey as a draft or closed. Refreshed every 30 s and right after any `gh pr` or `git push`.
 - **Its phase**, from the PR: `coding`, `merge conflicts`, `awaiting review`, `in review`, `fixing`, `CI running`, `CI failing`, `ready to merge`, `merged`. A PR with merge conflicts is never ready to merge, and a teammate still working is never shown as waiting on you to merge.

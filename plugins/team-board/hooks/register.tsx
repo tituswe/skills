@@ -7,6 +7,8 @@ const PANE = 'team-board'
 const TITLE = 'Team'
 /** How every open asks for the panel. Transparent: it shares the chat's background. */
 const PANE_ARGS = { id: PANE, title: TITLE, backgroundColor: 'transparent' } as const
+/** The blank lines between two teammate rows, so each row reads on its own. */
+const ROW_GAP = 1
 /** The activity key of the session's own loop: the lead. */
 const LEAD = 'main'
 const AGENT_POLL_MS = 3_000
@@ -830,7 +832,8 @@ export const register: Register = on => {
     // The project at a glance: its name and how many teammates' PRs are merged. Shown
     // once something is merged in a repo; it gives way first where the pane is short.
     const merged = rows.filter(row => row.phase.label === 'merged').length
-    const isRoomy = e.props.scroll.bodyRows >= shown.length * 2 + 12
+    // A row takes its two lines and the blank after it; each group adds a title.
+    const isRoomy = e.props.scroll.bodyRows >= shown.length * 3 + 16
     const barWidth = Math.max(10, e.props.bodyColumns - (isDocked ? 2 : 1))
     const bar = barCells(rows.length > 0 ? (merged / rows.length) * 100 : 0, barWidth)
     const header =
@@ -877,43 +880,53 @@ export const register: Register = on => {
     )
 
     const needsYou = shown.filter(row => row.group === 0)
-    const others = shown.filter(row => row.group === 1 || row.group === 2)
+    const working = shown.filter(row => row.group === 1)
+    const idle = shown.filter(row => row.group === 2)
     const doneShown = shown.filter(row => row.group === 3)
+
+    /** A group under a dim title and its count, as agent view groups its sessions. */
+    const group = (title: string, list: typeof rows, first?: typeof leadBlock) => {
+      const count = list.length + (first ? 1 : 0)
+      if (count === 0) return null
+      return (
+        <Box flexDirection="column" marginBottom={1}>
+          <Text dimColor>{title} · {count}</Text>
+          <Box flexDirection="column" gap={ROW_GAP}>
+            {first}
+            {list.map(teammateRow)}
+          </Box>
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined} paddingLeft={isDocked ? 1 : 0}>
         {header}
-        {leadWants || needsYou.length > 0 ? (
-          <Box flexDirection="column" marginBottom={1}>
-            {leadWants ? leadBlock : null}
-            {needsYou.map(teammateRow)}
-          </Box>
-        ) : null}
-
+        {group('Needs you', needsYou, leadWants ? leadBlock : undefined)}
         {rows.length === 0 && <Text dimColor>No teammates yet.</Text>}
-        {others.length > 0 ? (
+        {group('Working', working)}
+        {group('Idle', idle)}
+        {leadWants ? null : (
           <Box flexDirection="column" marginBottom={1}>
-            {others.map(teammateRow)}
+            <Text dimColor>Lead</Text>
+            {leadBlock}
           </Box>
-        ) : null}
-
-        {leadWants ? null : leadBlock}
+        )}
 
         {done.length > 0 ? (
-          <Box marginTop={1}>
+          <Box flexDirection="column" marginBottom={1}>
             <Button
               key="toggle-done"
               plain
               onPress={() => quietly(update($, board, b => ({ ...b, isDoneShown: !isDoneShown })))}
             >
-              <Text>
-                <Text color="success">✓ </Text>
-                <Text dimColor>{done.length} done {isDoneShown ? '‹' : '›'}</Text>
-              </Text>
+              <Text dimColor>Done · {done.length} {isDoneShown ? '‹' : '›'}</Text>
             </Button>
+            {doneShown.length > 0 ? (
+              <Box flexDirection="column" gap={ROW_GAP}>{doneShown.map(teammateRow)}</Box>
+            ) : null}
           </Box>
         ) : null}
-        {doneShown.length > 0 ? <Box flexDirection="column" marginTop={1}>{doneShown.map(teammateRow)}</Box> : null}
 
         {state.error ? (
           <Text color="warning" wrap="truncate-end">PRs: {state.error} {' (/team repo <path>)'}</Text>
