@@ -16,7 +16,7 @@ export type Activity = {
   isForYou?: true
   /** The PRs an `AskUserQuestion` names (`#392`), so their teammates' rows show it too. */
   asksAbout?: number[]
-  /** An `idle` whose turn ended on a question to the person. */
+  /** An `idle` whose turn ended on a question to the person; its `text` is that question. */
   isQuestion?: true
 }
 
@@ -61,6 +61,8 @@ export type Board = {
   usageAt?: number
   /** Why the last account usage fetch failed; cleared by the next that works. */
   usageError?: string
+  /** The PR folder is no git repo: no PRs, and no error. */
+  isNoRepo?: boolean
   /** Whether the finished teammates show their rows, or one count line. */
   isDoneShown?: boolean
 }

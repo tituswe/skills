@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { AgentInfo } from 'claude-code'
 
 import {
-  activityLine, age, askLine, asksAbout, barCells, clockTime, endsInQuestion, groupOf, leadNeed, mergePrs, needLabel, nowLine,
+  activityLine, age, askLine, questionOf, asksAbout, barCells, clockTime, endsInQuestion, groupOf, leadNeed, mergePrs, needLabel, nowLine,
   orderWindows, paceLine, parseAccountUsage, parsePrs, percentShort, phaseOf, prColor, prFor, prsNamed, teammateNeed,
 } from '../hooks/register'
 import type { Activity, PrRow } from '../types'
@@ -82,9 +82,11 @@ test('the panel shows each teammate, its phase, its activity and its PR', async 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
 
-  expect(await text(/^ *Fixing$/)).toBe('  Fixing') // abc-479: gate failed
-  expect(await text(/^ *In review$/)).toBe('  In review') // abc-497: a reviewer names #392
-  expect(await text(/^ *Coding$/)).toBe('  Coding') // abc-498: no PR, working
+  expect(await text(/^ *Fixing · /)).toMatch(/^  Fixing · running: Run the server tests/) // abc-479: gate failed
+  expect(await text(/^ *In review · /)).toBe('  In review · waiting for a message') // abc-497: a reviewer names #392
+  expect(await text(/^ *Coding · /)).toBeDefined() // abc-498: no PR, working, a ticket ID in its name
+  // Color sits on the mark and the PR number alone: the status line is dim.
+  expect((await ui.find({ type: 'Text', text: /^ *Fixing · / }))?.props.dimColor).toBe(true)
   expect(await text(/Run the server tests/)).toContain('running: Run the server tests ✓')
   // Each PR's number, in agent view's colors: #391's gate failed, so yellow.
   const pr391 = await ui.find({ type: 'Text', text: /^#391$/ })
@@ -107,7 +109,7 @@ test('the name whose conversation is in view is highlighted, the lead included',
   const highlighted = async (view: { agentId?: string }) => {
     const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, view }, surface: 'terminal' })
     const names = await ui.findAll({ type: 'Text', text: /^(lead|abc-\d+)$/ })
-    const lit = names.filter(n => n.props.inverse).map(n => n.text)
+    const lit = names.filter(n => n.props.bold).map(n => n.text)
     await ui.unmount()
     return { lit, shown: names.map(n => n.text).sort() }
   }
@@ -232,7 +234,8 @@ test('who waits on the person, and the order rows take', () => {
   expect(teammateNeed({ ...row, status: 'idle' }, approval, undefined, { label: 'no PR yet' })).toBeUndefined()
   expect(teammateNeed(row, { kind: 'thinking', text: 'thinking…', since: at }, undefined, { label: 'coding' })).toBeUndefined()
 
-  expect(leadNeed({ kind: 'idle', text: 'idle', since: at, isQuestion: true })).toBe('asked you something')
+  expect(leadNeed({ kind: 'idle', text: 'Ship it?', since: at, isQuestion: true })).toBe('Ship it?')
+  expect(leadNeed({ kind: 'idle', text: '', since: at, isQuestion: true })).toBe('asked you something')
   expect(leadNeed({ kind: 'idle', text: 'idle', since: at })).toBeUndefined()
   expect(leadNeed(approval)).toBe('waiting for approval: Bash')
 
@@ -494,8 +497,8 @@ test('the panel fetches checks for open PRs only, and says when gh output is cut
   expect(calls.find(argv => argv.includes('open'))?.join(' ')).toContain('statusCheckRollup')
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /^ *Merge conflicts$/ }))?.text).toBe('  Merge conflicts')
-  expect((await ui.find({ type: 'Text', text: /conflicts$/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^ *Merge conflicts · / }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^#401$/ }))?.props.color).toBe('warning')
   expect(await ui.find({ type: 'Text', text: /ready to merge/i })).toBeUndefined()
   await ui.unmount()
 
@@ -663,7 +666,7 @@ test('when the account usage fails, the session figures stand in and the panel s
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
   expect(await text(/^50%$/)).toBe('50%')
-  expect(await text(/unavailable/)).toContain('HTTP 401')
+  expect(await text(/^ · this session only$/)).toBe(' · this session only')
   await ui.unmount()
 })
 
@@ -721,5 +724,41 @@ test('the header counts merged work and gives way on a short pane; done rows ope
   ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 8 } }, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /^booking-app$/ }))?.text).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /^abc-479$/ }))?.text).toBe('abc-479')
+  await ui.unmount()
+})
+
+test('the question the lead ends on, in its own words', () => {
+  expect(questionOf('Done.\n\nShould I stop the demo teammates and ship the 0.6.1 fixes?')).toBe(
+    'Should I stop the demo teammates and ship the 0.6.1 fixes?',
+  )
+  expect(questionOf('It works. Want me to start?')).toBe('Want me to start?')
+  expect(questionOf('- **Merge #392?**')).toBe('Merge #392?')
+})
+
+test('work with no ticket ID is working, not coding; idle and done rows take one line', async ($, on) => {
+  const TEAM: AgentInfo[] = [
+    { id: 'a1', teammateId: 'demo-working@team', name: 'demo-working', description: 'demo', type: 'teammate', status: 'running', startTime: Date.now() - 60_000 },
+    { id: 'a2', teammateId: 'demo-idle@team', name: 'demo-idle', description: 'demo', type: 'teammate', status: 'idle' },
+  ]
+  on('command.register', () => ({ value: { command: 'team' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [] }))
+  on('agent.list', () => ({ value: TEAM }))
+  on('tool.call', () => ({ result: {} }))
+  // Outside a repo: no PRs, and no error line.
+  on('process.run', () => ({
+    value: { exitCode: 1, stdout: '', stderr: 'failed to run git: fatal: not a git repository (or any of the parent directories): .git', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  await $.command.run({ command: 'team', args: '', ...RUN })
+  await $.tool.call({ tool: 'Bash', command: 'npm test', description: 'Run the tests', agentId: 'a1' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
+  expect(await text(/Run the tests/)).toBe('  Running: Run the tests ✓')
+  expect(await text(/Coding/)).toBeUndefined()
+  expect(await text(/^idle$/)).toBe('idle') // demo-idle: one line, its state on the right
+  expect(await text(/waiting for a message/)).toBeUndefined()
+  expect(await text(/^PRs:/)).toBeUndefined()
+  expect(await text(/merged$/)).toBeUndefined() // no repo: no header
   await ui.unmount()
 })
