@@ -1,40 +1,93 @@
 # skills
 
-Personal [Claude Code](https://claude.com/claude-code) skills.
+Personal [Claude Code](https://claude.com/claude-code) skills that take an idea to merged PRs, with Claude running a team of agents for you.
 
-These live in `~/.claude/skills/` and run as slash commands (e.g. `/pr`).
+## The workflow
 
-## Skills
+You bring an idea. Claude, as the **lead**, plans it with you, cuts it into tickets, and hands each ticket to a **teammate**. Teammates code and open PRs. The lead reviews them. You make the calls and merge.
 
-| Skill | What it does |
-|-------|--------------|
-| **[setup-dev-env](./setup-dev-env)** | Sets up a new machine (Linux, WSL or macOS): tmux with Alt shortcuts, Claude Code settings with in-process agent teams, the team panel and its Alt+E key, your user `CLAUDE.md`, a global git ignore, and this repo. |
-| **[project](./project)** | Runs a project as team lead: grills the plan, files tickets, then spawns teammates that code, open PRs and fix review findings until each ticket merges. Watch the team with the [team-board](./plugins/team-board) panel. |
-| **[code](./code)** | Codes a ticket or task in a new worktree: plan, build, prove, commit. Stops before the PR. |
-| **[pr-review](./pr-review)** | Reviews a PR with parallel pillar reviewers (code, security, tests, maintainability, UI, data), verifies each finding, posts it as an inline comment labelled with its pillar, then sets a `pr-review` commit status that a repo can require before merging. |
-| **[ticket](./ticket)** | Turns a spec or description into short tickets, sliced into one-PR pieces, and files them in any tracker (Linear by default). |
-| **[pr](./pr)** | Writes a PR body a reviewer reads in 30 seconds: a 1-2 sentence summary, a before and after, and the merge danger. Started from [Matt Pocock's `pr`](https://github.com/mattpocock/skills/tree/main/skills/engineering/pr) (MIT). |
-| **[grill-with-docs](./grill-with-docs)** | Grills you on a plan or design and writes its glossary and ADRs as you go, by running `grilling` and `domain-modeling`. Copy of [Matt Pocock's `grill-with-docs`](https://github.com/mattpocock/skills/tree/main/skills/engineering/grill-with-docs) (MIT). |
-| **[grilling](./grilling)** | Interviews you in numbered rounds, with a recommended answer for each question, until every decision in the plan is settled. Copy of [Matt Pocock's `grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) (MIT). |
-| **[domain-modeling](./domain-modeling)** | Challenges fuzzy terms against `GLOSSARY.md`, updates it as terms settle, and offers ADRs for hard-to-reverse decisions. Copy of [Matt Pocock's `domain-modeling`](https://github.com/mattpocock/skills/tree/main/skills/engineering/domain-modeling) (MIT). |
-| **[writing-for-agents](./writing-for-agents)** | Guides writing docs an agent reads: skills, `AGENTS.md`, `CLAUDE.md`. Copy of [Matt Pocock's `writing-for-agents`](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) (MIT). |
+```mermaid
+flowchart LR
+    A([Idea]) --> B["Plan<br/>grilling, domain-modeling"]
+    B --> C["Tickets<br/>ticket"]
+    C --> D["Code and PR<br/>code, pr"]
+    D --> E["Review<br/>pr-review"]
+    E -- findings --> D
+    E -- gate passes --> F([You merge])
+    F -- unblocks next tickets --> D
+```
 
-## Plugins
-
-| Plugin | What it does |
-|--------|--------------|
-| **[team-board](./plugins/team-board)** | A panel beside the chat for agent teams: what each teammate is doing now, its PR, CI and `pr-review` gate, with teammates waiting on you pinned to the top. `/team` opens or closes it. |
-
-This repo is also a plugin marketplace: install one with `claude plugin install <plugin> --marketplace tituswe/skills`.
-
-## Install
-
-Clone into your Claude Code skills directory:
+## 1. Set up a machine (once)
 
 ```sh
 git clone https://github.com/tituswe/skills.git ~/.claude/skills
+claude
 ```
 
-Each subdirectory is a self-contained skill. Claude Code finds them on its own.
+Then type `/setup-dev-env`. It works on macOS, Linux and WSL, and sets up:
 
-Third-party skills (like Railway's `use-railway`) and claude.ai synced skills also land in this folder. They are gitignored.
+- tmux with Alt shortcuts. Each tab takes its Claude session's title.
+- Claude Code with agent teams, so teammates run inside the lead's session.
+- Your `CLAUDE.md`: preferences for every session.
+- The [team-board](./plugins/team-board) panel.
+
+Then run `gh auth login`, and connect a tracker to Claude Code (Linear by default).
+
+## 2. Run a project
+
+In the repo, start `claude` and type `/project <idea, problem or spec link>`. Claude becomes the lead. It writes no code itself.
+
+1. **Plan.** The lead grills you until every decision is made. It writes the spec, a glossary and ADRs (decision records). You approve the spec.
+2. **Ticket.** The lead cuts the spec into tickets, one PR each, and notes what blocks what. You approve the list. It files them in the tracker.
+3. **Code.** For each ticket with nothing blocking it, the lead starts a teammate, at most 3 at once. Each teammate codes in its own worktree (a separate checkout), proves the work with tests, and opens a PR.
+4. **Review.** The lead reviews each PR. The teammate fixes the findings and pushes. This repeats until the `pr-review` gate passes. After 3 rounds with blockers left, the lead asks you.
+5. **Merge.** The lead asks you to merge each clean PR. A merge unblocks the next tickets, and step 3 starts again.
+6. **Close.** When every ticket is merged, the lead reports the final board.
+
+Each ticket moves like this:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "in review" as review
+    [*] --> ready: blockers merged
+    ready --> coding: teammate starts
+    coding --> review: PR opened
+    review --> fixing: findings
+    fixing --> review: fixes pushed
+    review --> approved: gate and CI pass
+    approved --> merged: you say merge
+    merged --> [*]
+```
+
+### Watch the team
+
+Type `/team` to open the panel beside the chat. It shows what each teammate is doing, and its PR, CI and gate. Anyone waiting on you is pinned to the top. Alt+E moves the keyboard to the panel. Esc moves it back.
+
+Every decision you owe comes as a question in the lead's chat: merge a PR, unstick a blocked one, or answer a teammate.
+
+## 3. Use a skill alone
+
+Each step is also a skill you can run by itself.
+
+| Skill | Use it to |
+|---|---|
+| [`/project`](./project) | Run the whole workflow above. |
+| [`/grilling`](./grilling) | Stress-test a plan, one round of questions at a time. |
+| [`/grill-with-docs`](./grill-with-docs) | Grill, and write the glossary and ADRs as you go. |
+| [`/domain-modeling`](./domain-modeling) | Sharpen the project's terms in `GLOSSARY.md`, and record ADRs. |
+| [`/ticket`](./ticket) | Turn a spec or description into tickets in your tracker. |
+| [`/code ABC-10`](./code) | Code one ticket in a new worktree, up to a tested local commit. |
+| [`/pr`](./pr) | Write a PR body a reviewer reads in 30 seconds. |
+| [`/pr-review 123`](./pr-review) | Review a PR by pillar, post inline comments, and set the merge gate. |
+| [`/writing-for-agents`](./writing-for-agents) | Write skills, `CLAUDE.md` or `AGENTS.md`. |
+| [`/setup-dev-env`](./setup-dev-env) | Set up a new machine. |
+
+To make the gate block merges, require the `pr-review` status check in the repo's branch protection.
+
+## Repo notes
+
+- Each folder is one skill. Claude Code finds them on its own.
+- The repo is also a plugin marketplace: `claude plugin install team-board --marketplace tituswe/skills`.
+- `grilling`, `grill-with-docs`, `domain-modeling` and `writing-for-agents` are copies of [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT). `pr` started from his.
+- Synced and third-party skills (like `use-railway`) also land in this folder. They are gitignored.
