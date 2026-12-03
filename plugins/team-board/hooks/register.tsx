@@ -7,7 +7,10 @@ const PANE = 'team-board'
 const TITLE = 'Team'
 /** How every open asks for the panel. Transparent: it shares the chat's background. */
 const PANE_ARGS = { id: PANE, title: TITLE, backgroundColor: 'transparent' } as const
-/** The blank lines between two teammate rows, so each row reads on its own. */
+/**
+ * The blank line beside a two-line row, so each reads on its own. One-line rows
+ * (idle, done) stack with none: a terminal has no half line.
+ */
 const ROW_GAP = 1
 /** The activity key of the session's own loop: the lead. */
 const LEAD = 'main'
@@ -758,11 +761,27 @@ export const register: Register = on => {
      * alone. A teammate that works or waits on you takes two lines (its name and age;
      * then what it does or asks); an idle one with no PR, or a finished one, takes one.
      */
+    /** An idle teammate with no PR, or a finished one: its row is one line. */
+    const isOneLine = ({ a, pr, need, group }: Pick<(typeof rows)[number], 'a' | 'pr' | 'need' | 'group'>) =>
+      !need && !isLive(a) && (group === 3 || !pr)
+
+    /** Rows in a column: a blank line beside any two-line row, none between one-line rows. */
+    const stack = (list: typeof rows, first?: typeof leadBlock) => (
+      <Box flexDirection="column">
+        {first}
+        {list.map((row, i) => {
+          const prev = i > 0 ? list[i - 1] : undefined
+          const isApart = (first !== undefined && i === 0) || (prev !== undefined && !(isOneLine(row) && isOneLine(prev)))
+          return <Box marginTop={isApart ? ROW_GAP : 0}>{teammateRow(row)}</Box>
+        })}
+      </Box>
+    )
+
     const teammateRow = ({ a, pr, phase, act, need, group }: (typeof rows)[number]) => {
       const inPane = a.id.includes('@')
       const helpers = all.filter(s => s.parentId === a.id && isLive(s)).length
       const mark = need ? MARK.need : group === 3 ? doneMark(a, phase) : isLive(a) ? MARK.working : MARK.idle
-      const isQuiet = !need && !isLive(a) && (group === 3 || !pr)
+      const isQuiet = isOneLine({ a, pr, need, group })
       const doing = inPane ? 'working in its own tmux pane' : nowLine(a, act, now)
       const more = helpers > 0 ? ` · ${helpers} agent${helpers > 1 ? 's' : ''}` : ''
       const status = need
@@ -891,10 +910,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" marginBottom={1}>
           <Text dimColor>{title} · {count}</Text>
-          <Box flexDirection="column" gap={ROW_GAP}>
-            {first}
-            {list.map(teammateRow)}
-          </Box>
+          {stack(list, first)}
         </Box>
       )
     }
@@ -923,7 +939,7 @@ export const register: Register = on => {
               <Text dimColor>Done · {done.length} {isDoneShown ? '‹' : '›'}</Text>
             </Button>
             {doneShown.length > 0 ? (
-              <Box flexDirection="column" gap={ROW_GAP}>{doneShown.map(teammateRow)}</Box>
+              stack(doneShown)
             ) : null}
           </Box>
         ) : null}

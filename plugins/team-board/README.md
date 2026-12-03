@@ -34,7 +34,7 @@ A Claude Code panel beside the chat that shows your agent team at a glance: who 
 - **Each teammate in two lines** while it works or waits on you: its mark, name and age; then its phase and what it is doing, or what it asks of you, with its PR's number on the right. Color sits on the mark and the PR number alone. An idle teammate with no PR, and a finished one, take one line.
 - **The name in view** (whose conversation is on screen) is bold, as in Claude Code's own agent list.
 - **Marks**, as agent view draws them: yellow `✻` waits on you, `✽` in Claude's color is working, a dim `✻` is idle. Waiting on you comes first, then working, then idle. Alphabetical within a group.
-- **Groups**: Needs you, Working, Idle, Lead and Done, each under a dim title and its count, with a blank line between rows.
+- **Groups**: Needs you, Working, Idle, Lead and Done, each under a dim title and its count. A two-line row keeps a blank line beside it; one-line rows stack tight.
 - **Done teammates** (merged, closed or ended) fold into the `Done · N` title. Press it to show them. A teammate whose conversation is on screen keeps its row.
 - **What each is doing now**: `thinking…`, `writing a reply…`, `editing booking.ts`, `running: … · 1m 23s`, `waiting on lead`. Ticket work with no PR yet reads `Coding`; other work shows only what it does.
 - **Its PR**, the one its spawn description names (`Look after PR 401`), else matched by the ticket ID in the teammate's name (`abc-479-widget` → a branch or title holding `ABC-479`). Its number is green when CI and the `pr-review` gate pass, yellow while anything waits, fails or conflicts, purple once merged, grey as a draft or closed. Refreshed every 30 s and right after any `gh pr` or `git push`.
