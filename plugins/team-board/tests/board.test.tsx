@@ -305,7 +305,7 @@ test('teammates waiting on you come first, each marked yellow', async ($, on) =>
   const names = (await ui.findAll({ type: 'Text', text: /^abc-\d+$/ })).map(found => found.text)
   // abc-480 is merged: it folds into one count line until that line is pressed.
   expect(names).toEqual(['abc-479', 'abc-497', 'abc-498'])
-  expect((await ui.find({ type: 'Text', text: /^1 done/ }))?.text).toBe('1 done ›')
+  expect((await ui.find({ type: 'Text', text: /^Done/ }))?.text).toBe('Done · 1 ›')
   expect((await ui.find({ type: 'Text', text: /your answer/ }))?.text).toContain('Waiting for your answer')
   expect((await ui.find({ type: 'Text', text: /Ready to merge/ }))?.text).toContain('Ready to merge')
   expect((await ui.find({ type: 'Text', text: /^#392$/ }))?.props.color).toBe('success')
@@ -717,7 +717,7 @@ test('the header counts merged work and gives way on a short pane; done rows ope
 
   await ui.press({ key: 'toggle-done' })
   expect(await text(/^abc-480$/)).toBe('abc-480')
-  expect(await text(/^1 done/)).toBe('1 done ‹')
+  expect(await text(/^Done/)).toBe('Done · 1 ‹')
   await ui.unmount()
 
   // A short pane keeps the rows and drops the header.
@@ -757,6 +757,12 @@ test('work with no ticket ID is working, not coding; idle and done rows take one
   expect(await text(/Run the tests/)).toBe('  Running: Run the tests ✓')
   expect(await text(/Coding/)).toBeUndefined()
   expect(await text(/^idle$/)).toBe('idle') // demo-idle: one line, its state on the right
+  // Each group under a dim title and its count, a blank line between its rows.
+  expect(await text(/^Working/)).toBe('Working · 1')
+  expect(await text(/^Idle ·/)).toBe('Idle · 1')
+  expect(await text(/^Lead$/)).toBe('Lead')
+  expect((await ui.find({ type: 'Text', text: /^Working/ }))?.props.dimColor).toBe(true)
+  expect((await ui.findAll({ type: 'Box' })).some(box => box.props.gap === 1)).toBe(true)
   expect(await text(/waiting for a message/)).toBeUndefined()
   expect(await text(/^PRs:/)).toBeUndefined()
   expect(await text(/merged$/)).toBeUndefined() // no repo: no header
