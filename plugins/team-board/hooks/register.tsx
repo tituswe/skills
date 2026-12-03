@@ -184,8 +184,20 @@ export function teammateNeed(
 export function leadNeed(act: Activity | undefined): string | undefined {
   if (act?.kind === 'approval') return act.text
   if (act?.kind === 'tool' && act.isForYou) return act.text
-  if (act?.kind === 'idle' && act.isQuestion) return 'asked you something'
+  if (act?.kind === 'idle' && act.isQuestion) return act.text || 'asked you something'
   return undefined
+}
+
+/**
+ * The question a turn ends on, as one plain line: the last sentence ending in `?`
+ * on its last line, its markdown dropped.
+ */
+export function questionOf(answer: string): string {
+  const line = answer.trim().split('\n').map(l => l.trim()).filter(Boolean).pop() ?? ''
+  const plain = line.replace(/[*_`]/g, '').replace(/^[->#\s]+/, '')
+  // A sentence ends at `.`, `!` or `?` before a space, so `0.6.1` stays whole.
+  const sentences = plain.replace(/([.!?])\s+/g, '$1\n').split('\n')
+  return sentences.filter(part => /\?["')\]]*$/.test(part)).pop()?.trim() ?? plain
 }
 
 /** A turn's last words read as a question: `…?`, past closing markdown or quotes. */
@@ -314,9 +326,16 @@ async function refreshPrs($: Api) {
     ])
     const rows = mergePrs(open, recent)
     await update($, prs, () => rows)
-    await update($, board, b => ({ ...b, error: undefined, fetchedAt: Date.now() }))
+    await update($, board, b => ({ ...b, error: undefined, isNoRepo: false, fetchedAt: Date.now() }))
   } catch (err) {
-    await update($, board, b => ({ ...b, error: err instanceof Error ? err.message : String(err) }))
+    const error = err instanceof Error ? err.message : String(err)
+    // A session outside a repo has no PRs to show: that is no error.
+    if (/not a git repository/i.test(error)) {
+      await update($, prs, () => [])
+      await update($, board, b => ({ ...b, error: undefined, isNoRepo: true }))
+      return
+    }
+    await update($, board, b => ({ ...b, error }))
   }
 }
 
@@ -382,7 +401,12 @@ export function phaseOf(
   pr: PrRow | undefined,
   reviewers: number,
 ): { label: string; color: ThemeKey } {
-  if (!pr) return isLive(a) ? { label: 'coding', color: 'claude' } : { label: 'no PR yet', color: 'subtle' }
+  // `coding` only for ticket work (a ticket ID in its name); else it just works.
+  const isTicket = /[a-z]+-\d+/i.test(a.name)
+  if (!pr) {
+    if (!isLive(a)) return { label: 'no PR yet', color: 'subtle' }
+    return isTicket ? { label: 'coding', color: 'claude' } : { label: 'working', color: 'claude' }
+  }
   if (pr.state === 'MERGED') return { label: 'merged', color: 'merged' }
   if (pr.state === 'CLOSED') return { label: 'PR closed', color: 'subtle' }
   if (pr.hasConflicts) return { label: 'merge conflicts', color: 'error' }
@@ -494,7 +518,8 @@ export function paceLine(week: UsageWindow | undefined, now: number): { text: st
   const projected = (week.percentUsed / gone) * WEEK_MS
   if (projected <= 100) return { text: 'on track', isAhead: false }
   const hitsAt = new Date(now + ((100 - week.percentUsed) / week.percentUsed) * gone)
-  const when = hitsAt.getTime() - now < DAY_MS ? clockTime(hitsAt) : `${(DAYS[hitsAt.getDay()] ?? '').slice(0, 3)} ${clockTime(hitsAt)}`
+  const isToday = hitsAt.toDateString() === new Date(now).toDateString()
+  const when = isToday ? clockTime(hitsAt) : `${(DAYS[hitsAt.getDay()] ?? '').slice(0, 3)} ${clockTime(hitsAt)}`
   return { text: `limit by ${when}`, isAhead: true }
 }
 
@@ -678,11 +703,13 @@ export const register: Register = on => {
   // means it waits on the lead). The lead's turn ending on a question waits on you.
   on('turn.complete', async ($, e, next) => {
     const key = e.agentId ?? LEAD
-    const asked = key === LEAD && endsInQuestion(e.answer) ? { isQuestion: true as const } : {}
+    const isAsked = key === LEAD && endsInQuestion(e.answer)
     quietly(
       update($, activity, map => ({
         ...map,
-        [key]: { kind: 'idle' as const, text: map[key]?.text ?? 'idle', since: Date.now(), ...asked },
+        [key]: isAsked
+          ? { kind: 'idle' as const, text: questionOf(e.answer), since: Date.now(), isQuestion: true as const }
+          : { kind: 'idle' as const, text: map[key]?.text ?? 'idle', since: Date.now() },
       })),
     )
     return next(e)
@@ -701,7 +728,7 @@ export const register: Register = on => {
     const now = Date.now()
     const leadAgents = all.filter(a => !isTeammate(a) && a.parentId === undefined && isLive(a))
     // Whose conversation is on screen: an agent's id, or none for the lead's own.
-    // That name is drawn inverse, the lead's as much as a teammate's.
+    // That name is drawn bold, as Claude Code's agent list marks the one in view.
     const viewing = e.props.view.agentId
 
     const lead = doing[LEAD]
@@ -724,51 +751,55 @@ export const register: Register = on => {
     const done = rows.filter(row => row.group === 3)
     const shown = rows.filter(row => row.group < 3 || isDoneShown || row.a.id === viewing)
 
-    /** One row: the mark and name, its age; then what it does or asks, and its PR. */
+    /**
+     * One row, as agent view draws a session: color on the mark and the PR number
+     * alone. A teammate that works or waits on you takes two lines (its name and age;
+     * then what it does or asks); an idle one with no PR, or a finished one, takes one.
+     */
     const teammateRow = ({ a, pr, phase, act, need, group }: (typeof rows)[number]) => {
       const inPane = a.id.includes('@')
       const helpers = all.filter(s => s.parentId === a.id && isLive(s)).length
       const mark = need ? MARK.need : group === 3 ? doneMark(a, phase) : isLive(a) ? MARK.working : MARK.idle
+      const isQuiet = !need && !isLive(a) && (group === 3 || !pr)
       const doing = inPane ? 'working in its own tmux pane' : nowLine(a, act, now)
       const more = helpers > 0 ? ` · ${helpers} agent${helpers > 1 ? 's' : ''}` : ''
+      const status = need
+        ? needLabel(need)
+        : phase.label === 'working'
+          ? `${capital(doing)}${more}`
+          : `${capital(phase.label)} · ${doing}${more}`
+      const prLabel = pr ? <Text color={prColor(pr)}>#{pr.number}</Text> : null
       return (
         <Box flexDirection="column">
           <Box>
             <Box flexGrow={1} flexShrink={1}>
               <Text color={mark.color}>{mark.mark} </Text>
               {inPane ? (
-                <Text bold wrap="truncate-end">{a.name}</Text>
+                <Text wrap="truncate-end">{a.name}</Text>
               ) : (
                 <Button key={`view-${a.id}`} plain onPress={() => quietly($.ui.view({ agentId: a.id }))}>
-                  <Text bold inverse={viewing === a.id} wrap="truncate-end">{a.name}</Text>
+                  <Text bold={viewing === a.id} wrap="truncate-end">{a.name}</Text>
                 </Button>
               )}
             </Box>
-            {group < 3 && a.startTime ? (
-              <Box flexShrink={0} marginLeft={1}>
+            <Box flexShrink={0} marginLeft={1}>
+              {isQuiet ? (
+                (prLabel ?? <Text dimColor>{group === 3 ? 'done' : 'idle'}</Text>)
+              ) : a.startTime ? (
                 <Text dimColor>{age(now - a.startTime)}</Text>
-              </Box>
-            ) : null}
-          </Box>
-          <Box>
-            <Box flexGrow={1} flexShrink={1}>
-              {need ? (
-                <Text color="warning" wrap="truncate-end">{'  '}{needLabel(need)}</Text>
-              ) : group === 3 ? (
-                <Text color={phase.color} wrap="truncate-end">{'  '}{capital(phase.label)}</Text>
-              ) : (
-                <Text wrap="truncate-end">
-                  <Text color={phase.color}>{'  '}{capital(phase.label)}</Text>
-                  <Text dimColor> · {doing}{more}</Text>
-                </Text>
-              )}
+              ) : null}
             </Box>
-            {pr ? (
-              <Box flexShrink={0} marginLeft={1}>
-                <Text color={prColor(pr)}>#{pr.number}</Text>
-              </Box>
-            ) : null}
           </Box>
+          {isQuiet ? null : (
+            <Box>
+              <Box flexGrow={1} flexShrink={1}>
+                <Text color={need ? 'warning' : undefined} dimColor={!need} wrap="truncate-end">
+                  {'  '}{status}
+                </Text>
+              </Box>
+              {prLabel ? <Box flexShrink={0} marginLeft={1}>{prLabel}</Box> : null}
+            </Box>
+          )}
         </Box>
       )
     }
@@ -782,10 +813,10 @@ export const register: Register = on => {
           <Text color={leadMark.color}>{leadMark.mark} </Text>
           {viewing ? (
             <Button key="view-lead" plain onPress={() => quietly($.ui.view({}))}>
-              <Text bold>lead</Text>
+              <Text>lead</Text>
             </Button>
           ) : (
-            <Text bold inverse>lead</Text>
+            <Text bold>lead</Text>
           )}
         </Box>
         {leadWants ? (
@@ -796,14 +827,14 @@ export const register: Register = on => {
       </Box>
     )
 
-    // The project at a glance: its name and how many teammates' PRs are merged. It
-    // gives way first where the pane is short, so the rows stay in view.
+    // The project at a glance: its name and how many teammates' PRs are merged. Shown
+    // once something is merged in a repo; it gives way first where the pane is short.
     const merged = rows.filter(row => row.phase.label === 'merged').length
     const isRoomy = e.props.scroll.bodyRows >= shown.length * 2 + 12
-    const barWidth = Math.max(10, e.props.bodyColumns - 1)
+    const barWidth = Math.max(10, e.props.bodyColumns - (isDocked ? 2 : 1))
     const bar = barCells(rows.length > 0 ? (merged / rows.length) * 100 : 0, barWidth)
     const header =
-      rows.length > 0 && isRoomy ? (
+      !state.isNoRepo && merged > 0 && isRoomy ? (
         <Box flexDirection="column" marginBottom={1}>
           <Box>
             <Box flexGrow={1} flexShrink={1}>
@@ -838,13 +869,10 @@ export const register: Register = on => {
             {pace ? (
               <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead}> · {pace.text}</Text>
             ) : null}
+            {/* The account could not be read: these figures are this session's alone. */}
+            {state.usageError && !isAccountFresh ? <Text dimColor> · this session only</Text> : null}
           </Text>
         )}
-        {state.usageError && !isAccountFresh ? (
-          <Text dimColor wrap="wrap">
-            Account usage unavailable ({state.usageError}): this session's figures.
-          </Text>
-        ) : null}
       </Box>
     )
 
@@ -853,7 +881,7 @@ export const register: Register = on => {
     const doneShown = shown.filter(row => row.group === 3)
 
     return (
-      <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined}>
+      <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined} paddingLeft={isDocked ? 1 : 0}>
         {header}
         {leadWants || needsYou.length > 0 ? (
           <Box flexDirection="column" marginBottom={1}>

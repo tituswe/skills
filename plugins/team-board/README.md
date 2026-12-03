@@ -26,16 +26,18 @@ A Claude Code panel beside the chat that shows your agent team at a glance: who 
 
 ## What it shows
 
-- **Each teammate in two lines**: its mark, name and age; then its phase and what it is doing, or what it asks of you, with its PR's number on the right.
+- **Each teammate in two lines** while it works or waits on you: its mark, name and age; then its phase and what it is doing, or what it asks of you, with its PR's number on the right. Color sits on the mark and the PR number alone. An idle teammate with no PR, and a finished one, take one line.
+- **The name in view** (whose conversation is on screen) is bold, as in Claude Code's own agent list.
 - **Marks**, as agent view draws them: yellow `✻` waits on you, `✽` in Claude's color is working, a dim `✻` is idle. Waiting on you comes first, then working, then idle. Alphabetical within a group.
 - **Done teammates** (merged, closed or ended) fold into one `✓ N done` line. Press it to show them. A teammate whose conversation is on screen keeps its row.
-- **What each is doing now**: `thinking…`, `writing a reply…`, `editing booking.ts`, `running: … · 1m 23s`, `waiting on lead`.
+- **What each is doing now**: `thinking…`, `writing a reply…`, `editing booking.ts`, `running: … · 1m 23s`, `waiting on lead`. Ticket work with no PR yet reads `Coding`; other work shows only what it does.
 - **Its PR**, the one its spawn description names (`Look after PR 401`), else matched by the ticket ID in the teammate's name (`abc-479-widget` → a branch or title holding `ABC-479`). Its number is green when CI and the `pr-review` gate pass, yellow while anything waits, fails or conflicts, purple once merged, grey as a draft or closed. Refreshed every 30 s and right after any `gh pr` or `git push`.
 - **Its phase**, from the PR: `coding`, `merge conflicts`, `awaiting review`, `in review`, `fixing`, `CI running`, `CI failing`, `ready to merge`, `merged`. A PR with merge conflicts is never ready to merge, and a teammate still working is never shown as waiting on you to merge.
-- **Waiting on you**: a real approval dialog, a question (`AskUserQuestion`, in its own words: `Merge #392?`), a PR ready to merge, or the lead's turn ending on a question. A question from the lead that names a PR (`#392`, `PR 392`) also marks that PR's teammate as waiting on you.
+- **Waiting on you**: a real approval dialog, a question (`AskUserQuestion`, in its own words: `Merge #392?`), a PR ready to merge, or the lead's turn ending on a question, shown in its own words. A question from the lead that names a PR (`#392`, `PR 392`) also marks that PR's teammate as waiting on you.
 - **The lead**: its own activity and how many subagents it runs (review pillars).
-- **The header**: the repo's name and how many teammates' PRs are merged. It gives way on a short pane so the rows stay in view.
-- **Your usage**, at the foot: the current session (5-hour) and this week's (7-day) limits on one line, and this week's pace: `on track`, or when you'd hit the limit. A share from 75% turns yellow, from 90% red. While the panel is open it asks your account every 60 s, and up to every 15 s while a session is working, so it counts usage from every terminal, claude.ai and the apps. The request goes through Claude Code's own sign-in: the panel never sees your token. That account endpoint is undocumented; if it fails, the panel says so and shows this session's own figures, which update after each reply. Claude subscriptions only.
+- **The header**: the repo's name and how many teammates' PRs are merged, once one is. It gives way on a short pane so the rows stay in view.
+- **Outside a git repo** the panel looks up no PRs and shows no error.
+- **Your usage**, at the foot: the current session (5-hour) and this week's (7-day) limits on one line, and this week's pace: `on track`, or when you'd hit the limit. A share from 75% turns yellow, from 90% red. While the panel is open it asks your account every 60 s, and up to every 15 s while a session is working, so it counts usage from every terminal, claude.ai and the apps. The request goes through Claude Code's own sign-in: the panel never sees your token. That account endpoint is undocumented; if it fails, the panel shows this session's own figures, marked `this session only`, which update after each reply. Claude subscriptions only.
 
 Teammates must run in-process (`"teammateMode": "in-process"` in `~/.claude/settings.json`). A teammate in a tmux pane of its own shows only working or idle.
 
