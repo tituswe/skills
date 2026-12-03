@@ -2,8 +2,8 @@ import { expect, test } from 'claude-code/testing'
 import type { AgentInfo } from 'claude-code'
 
 import {
-  activityLine, askLine, asksAbout, barCells, clockTime, endsInQuestion, groupOf, leadNeed, mergePrs, nowLine, orderWindows, paceLine,
-  parseAccountUsage, parsePrs, percentLabel, phaseOf, prFor, prsNamed, resetLine, teammateNeed,
+  activityLine, age, askLine, asksAbout, barCells, clockTime, endsInQuestion, groupOf, leadNeed, mergePrs, needLabel, nowLine,
+  orderWindows, paceLine, parseAccountUsage, parsePrs, percentShort, phaseOf, prColor, prFor, prsNamed, teammateNeed,
 } from '../hooks/register'
 import type { Activity, PrRow } from '../types'
 import type { AgentRow } from '../types'
@@ -82,12 +82,14 @@ test('the panel shows each teammate, its phase, its activity and its PR', async 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
 
-  expect(await text(/^fixing$/)).toBe('fixing') // abc-479: gate failed
-  expect(await text(/^in review$/)).toBe('in review') // abc-497: a reviewer names #392
-  expect(await text(/^coding$/)).toBe('coding') // abc-498: no PR, working
+  expect(await text(/^ *Fixing$/)).toBe('  Fixing') // abc-479: gate failed
+  expect(await text(/^ *In review$/)).toBe('  In review') // abc-497: a reviewer names #392
+  expect(await text(/^ *Coding$/)).toBe('  Coding') // abc-498: no PR, working
   expect(await text(/Run the server tests/)).toContain('running: Run the server tests ✓')
-  expect(await text(/1 important open/)).toContain('0 blockers, 1 important open')
-  expect(await text(/1 agent running/)).toContain('1 agent running')
+  // Each PR's number, in agent view's colors: #391's gate failed, so yellow.
+  const pr391 = await ui.find({ type: 'Text', text: /^#391$/ })
+  expect(pr391?.props.color).toBe('warning')
+  expect(await text(/1 agent$/)).toContain('1 agent')
   await ui.unmount()
 })
 
@@ -165,7 +167,7 @@ test('the activity line says what a teammate is doing now', () => {
     'waiting for approval: Bash',
   )
   // The loop's own status wins over the last activity.
-  expect(nowLine({ ...running, status: 'idle' }, tests, at)).toBe('idle · waiting for a message')
+  expect(nowLine({ ...running, status: 'idle' }, tests, at)).toBe('waiting for a message')
   expect(nowLine({ ...running, status: 'waiting' }, tests, at)).toBe('waiting on background work')
   expect(nowLine(running, undefined, at)).toBe('working…')
   expect(activityLine({ kind: 'idle', text: 'idle', since: at }, at)).toBe('working…')
@@ -254,10 +256,10 @@ test('who waits on the person, and the order rows take', () => {
 
   // An idle teammate whose last act was a message to the lead waits on the lead.
   const told = { kind: 'idle', text: 'messaging team-lead', since: at } as const
-  expect(nowLine({ ...row, status: 'idle' }, told, at)).toBe('idle · waiting on lead')
+  expect(nowLine({ ...row, status: 'idle' }, told, at)).toBe('waiting on lead')
 })
 
-test('teammates waiting on you come first, under a count', async ($, on) => {
+test('teammates waiting on you come first, each marked yellow', async ($, on) => {
   const TEAM: AgentInfo[] = [
     { id: 'a1', teammateId: 'abc-479@team', name: 'abc-479', description: 'abc-479', type: 'teammate', status: 'running' },
     { id: 'a2', teammateId: 'abc-497@team', name: 'abc-497', description: 'abc-497', type: 'teammate', status: 'idle' },
@@ -295,11 +297,15 @@ test('teammates waiting on you come first, under a count', async ($, on) => {
   await $.command.run({ command: 'team', args: 'repo', ...RUN })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /need/ }))?.text).toBe('! 2 need you')
+  const marks = await ui.findAll({ type: 'Text', text: /^✻ $/ })
+  expect(marks.filter(m => m.props.color === 'warning')).toHaveLength(2)
   const names = (await ui.findAll({ type: 'Text', text: /^abc-\d+$/ })).map(found => found.text)
-  expect(names).toEqual(['abc-479', 'abc-497', 'abc-498', 'abc-480'])
-  expect((await ui.find({ type: 'Text', text: /your answer/ }))?.text).toContain('waiting for your answer')
-  expect((await ui.find({ type: 'Text', text: /#392 ready to merge/ }))?.text).toContain('#392 ready to merge')
+  // abc-480 is merged: it folds into one count line until that line is pressed.
+  expect(names).toEqual(['abc-479', 'abc-497', 'abc-498'])
+  expect((await ui.find({ type: 'Text', text: /^1 done/ }))?.text).toBe('1 done ›')
+  expect((await ui.find({ type: 'Text', text: /your answer/ }))?.text).toContain('Waiting for your answer')
+  expect((await ui.find({ type: 'Text', text: /Ready to merge/ }))?.text).toContain('Ready to merge')
+  expect((await ui.find({ type: 'Text', text: /^#392$/ }))?.props.color).toBe('success')
   await ui.unmount()
 
   answer()
@@ -358,9 +364,8 @@ test("the lead's question shows in the panel, on its own line and on the row of 
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
-  expect(await text(/need/)).toBe('! 1 needs you') // one question, counted once
-  expect(await text(/asks you: Merge/)).toContain('asks you: Merge #392 (abc-497, 0 blockers, 0 important)?')
-  expect(await text(/lead asks you about/)).toContain('the lead asks you about #392')
+  expect(await text(/Merge #392/)).toContain('Merge #392 (abc-497, 0 blockers, 0 important)?') // the question itself
+  expect(await text(/lead asks you about/)).toContain('The lead asks you about #392')
   expect(await text(/approval/)).toBeUndefined()
   const names = (await ui.findAll({ type: 'Text', text: /^(lead|abc-[\w-]+)$/ })).map(found => found.text)
   expect(names).toEqual(['lead', 'abc-497-empty-input', 'abc-479-widget']) // lead and its PR's teammate on top
@@ -391,7 +396,8 @@ test('only a real approval dialog marks an agent as waiting on you', async ($, o
   await $.command.run({ command: 'team', args: '', ...RUN }) // loads the agent list
   const header = async () => {
     const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-    const found = (await ui.find({ type: 'Text', text: /need/ }))?.text
+    const marks = await ui.findAll({ type: 'Text', text: /^✻ $/ })
+    const found = marks.some(m => m.props.color === 'warning') || undefined
     const line = (await ui.find({ type: 'Text', text: /approval|running:/ }))?.text
     await ui.unmount()
     return { found, line }
@@ -403,8 +409,8 @@ test('only a real approval dialog marks an agent as waiting on you', async ($, o
   await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: {}, agent_id: 'a1' })
   await $.command.run({ command: 'team', args: 'repo', ...RUN }) // a round trip, so the write lands
   const asking = await header()
-  expect(asking.found).toBe('! 1 needs you')
-  expect(asking.line).toContain('waiting for approval: Bash')
+  expect(asking.found).toBe(true)
+  expect(asking.line).toContain('Waiting for approval: Bash')
 
   await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files', agentId: 'a1' })
   await $.command.run({ command: 'team', args: 'repo', ...RUN })
@@ -488,9 +494,9 @@ test('the panel fetches checks for open PRs only, and says when gh output is cut
   expect(calls.find(argv => argv.includes('open'))?.join(' ')).toContain('statusCheckRollup')
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /^merge conflicts$/ }))?.text).toBe('merge conflicts')
+  expect((await ui.find({ type: 'Text', text: /^ *Merge conflicts$/ }))?.text).toBe('  Merge conflicts')
   expect((await ui.find({ type: 'Text', text: /conflicts$/ }))?.text).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /ready to merge/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /ready to merge/i })).toBeUndefined()
   await ui.unmount()
 
   isCutOff = true
@@ -505,12 +511,9 @@ test('plan usage: reset times, percentages, bars and the weekly pace', () => {
   expect(clockTime(new Date(2026, 10, 11, 20, 10))).toBe('8:10 PM')
   expect(clockTime(new Date(2026, 10, 11, 0, 5))).toBe('12:05 AM')
   expect(clockTime(new Date(2026, 10, 14, 12, 0))).toBe('12:00 PM')
-  expect(resetLine(new Date(2026, 10, 11, 20, 10).toISOString(), now)).toBe('Resets at 8:10 PM')
-  expect(resetLine(new Date(2026, 10, 14, 12, 0).toISOString(), now)).toBe('Resets Saturday 12:00 PM')
-  expect(resetLine(undefined, now)).toBeUndefined()
 
-  expect(percentLabel(56)).toBe('56% used')
-  expect(percentLabel(7.25)).toBe('7.3% used')
+  expect(percentShort(56)).toBe('56%')
+  expect(percentShort(7.25)).toBe('7.3%')
   expect(barCells(56, 40)).toEqual({ used: 22, left: 18 })
   expect(barCells(130, 10)).toEqual({ used: 10, left: 0 })
 
@@ -522,13 +525,13 @@ test('plan usage: reset times, percentages, bars and the weekly pace', () => {
   // 40% used with the week 4.5 days gone (resets Sat noon): on track.
   const saturday = new Date(2026, 10, 14, 12, 0).toISOString()
   expect(paceLine({ kind: 'seven_day', percentUsed: 40, resetsAt: saturday }, now)).toEqual({
-    text: "On track. You should reach Saturday's reset with room to spare.",
+    text: 'on track',
     isAhead: false,
   })
   // 90% used by the same point: ahead of pace.
   const ahead = paceLine({ kind: 'seven_day', percentUsed: 90, resetsAt: saturday }, now)
   expect(ahead?.isAhead).toBe(true)
-  expect(ahead?.text).toContain("before Saturday's reset")
+  expect(ahead?.text).toMatch(/^limit by ((Mon|Tue|Wed|Thu|Fri|Sat|Sun) )?\d{1,2}:\d\d [AP]M$/)
   // In the week's first hours, no pace yet.
   const fresh = new Date(now + 7 * 86_400_000 - 3_600_000).toISOString()
   expect(paceLine({ kind: 'seven_day', percentUsed: 2, resetsAt: fresh }, now)).toBeUndefined()
@@ -563,12 +566,11 @@ test('the panel shows plan usage at its foot, and follows the engine\'s measurem
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
-  expect(await text(/^Your usage$/)).toBe('Your usage')
-  expect(await text(/^Current session$/)).toBe('Current session')
-  expect(await text(/^56% used$/)).toBe('56% used')
-  expect(await text(/^This week$/)).toBe('This week')
-  expect(await text(/^40% used$/)).toBe('40% used')
-  expect(await text(/^Resets at /)).toMatch(/^Resets at \d{1,2}:\d\d [AP]M$/)
+  // One line: `Session 56% · Week 40%`, and the week's pace when there is one.
+  expect(await text(/^Session $/)).toBe('Session ')
+  expect(await text(/^56%$/)).toBe('56%')
+  expect(await text(/^ · Week $/)).toBe(' · Week ')
+  expect(await text(/^40%$/)).toBe('40%')
   await ui.unmount()
 
   await $.session.measure({
@@ -580,8 +582,8 @@ test('the panel shows plan usage at its foot, and follows the engine\'s measurem
     changed: ['rateLimits'],
   })
   ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await text(/^61% used$/)).toBe('61% used')
-  expect(await text(/^41% used$/)).toBe('41% used')
+  expect(await text(/^61%$/)).toBe('61%')
+  expect(await text(/^41%$/)).toBe('41%')
   await ui.unmount()
 })
 
@@ -623,8 +625,8 @@ test('the open panel shows the account usage, and it outranks the session figure
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
   expect(fetched[0]).toEqual({ url: 'https://api.anthropic.com/api/oauth/usage', auth: 'h1' })
-  expect(await text(/^76% used$/)).toBe('76% used')
-  expect(await text(/^42% used$/)).toBe('42% used')
+  expect(await text(/^76%$/)).toBe('76%')
+  expect(await text(/^42%$/)).toBe('42%')
 
   // A fresh account reading is not overwritten by this session's own figures.
   body = ACCOUNT_BODY(77, 42)
@@ -633,7 +635,7 @@ test('the open panel shows the account usage, and it outranks the session figure
     rateLimits: [{ kind: 'five_hour', percentUsed: 50 }, { kind: 'seven_day', percentUsed: 30 }],
     changed: ['rateLimits'],
   })
-  expect(await text(/^50% used$/)).toBeUndefined()
+  expect(await text(/^50%$/)).toBeUndefined()
   await ui.unmount()
 })
 
@@ -660,7 +662,64 @@ test('when the account usage fails, the session figures stand in and the panel s
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
-  expect(await text(/^50% used$/)).toBe('50% used')
+  expect(await text(/^50%$/)).toBe('50%')
   expect(await text(/unavailable/)).toContain('HTTP 401')
+  await ui.unmount()
+})
+
+test('a row reads as agent view does: the need itself, an age, the PR number in its colors', () => {
+  expect(needLabel('asks you: Merge #392?')).toBe('Merge #392?')
+  expect(needLabel('#392 ready to merge')).toBe('Ready to merge')
+  expect(needLabel('waiting for approval: Bash')).toBe('Waiting for approval: Bash')
+
+  expect(age(40_000)).toBe('40s')
+  expect(age(12 * 60_000)).toBe('12m')
+  expect(age(3 * 3_600_000)).toBe('3h')
+  expect(age(2 * 86_400_000)).toBe('2d')
+
+  expect(prColor(pr(1))).toBe('success')
+  expect(prColor(pr(1, { gate: 'fail' }))).toBe('warning')
+  expect(prColor(pr(1, { ci: 'pending' }))).toBe('warning')
+  expect(prColor(pr(1, { hasConflicts: true }))).toBe('warning')
+  expect(prColor(pr(1, { isDraft: true }))).toBe('subtle')
+  expect(prColor(pr(1, { state: 'MERGED' }))).toBe('merged')
+})
+
+test('the header counts merged work and gives way on a short pane; done rows open on a press', async ($, on) => {
+  const TEAM: AgentInfo[] = [
+    { id: 'a1', teammateId: 'abc-479@team', name: 'abc-479', description: 'abc-479', type: 'teammate', status: 'running', startTime: Date.now() - 12 * 60_000 },
+    { id: 'a4', teammateId: 'abc-480@team', name: 'abc-480', description: 'abc-480', type: 'teammate', status: 'idle' },
+  ]
+  const LIST = [
+    { number: 380, title: 'feat (ABC-480)', headRefName: 'feat/abc-480', state: 'MERGED', isDraft: false, statusCheckRollup: [] },
+  ]
+  on('command.register', () => ({ value: { command: 'team' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [] }))
+  on('agent.list', () => ({ value: TEAM }))
+  on('process.run', (_, e) =>
+    e.argv[0] === 'gh'
+      ? { value: { exitCode: 0, stdout: JSON.stringify(LIST), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      : { value: { exitCode: 0, stdout: '/work/booking-app\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } },
+  )
+  await $.command.run({ command: 'team', args: 'repo /work/booking-app', ...RUN })
+  await $.command.run({ command: 'team', args: '', ...RUN })
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
+  expect(await text(/^booking-app$/)).toBe('booking-app')
+  expect(await text(/merged$/)).toBe('1 of 2 merged')
+  expect(await text(/^12m$/)).toBe('12m')
+  expect(await text(/^abc-480$/)).toBeUndefined()
+
+  await ui.press({ key: 'toggle-done' })
+  expect(await text(/^abc-480$/)).toBe('abc-480')
+  expect(await text(/^1 done/)).toBe('1 done ‹')
+  await ui.unmount()
+
+  // A short pane keeps the rows and drops the header.
+  ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 8 } }, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^booking-app$/ }))?.text).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /^abc-479$/ }))?.text).toBe('abc-479')
   await ui.unmount()
 })

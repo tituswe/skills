@@ -34,7 +34,7 @@ const activity = atom(
 )
 const tick = atom({ plugin: 'team-board', key: 'tick' } as const, 0, { shape: 'tick-1' })
 const agents = atom({ plugin: 'team-board', key: 'agents' } as const, [] as AgentRow[], {
-  shape: 'agents-1',
+  shape: 'agents-2',
 })
 const prs = atom({ plugin: 'team-board', key: 'prs' } as const, [] as PrRow[], {
   shape: 'prs-2',
@@ -138,8 +138,8 @@ export function nowLine(a: AgentRow, act: Activity | undefined, now: number): st
     case 'idle':
       // Its last act was a message to the lead: the lead owes it an answer.
       return act?.kind === 'idle' && /^messaging \S*lead\b/.test(act.text)
-        ? 'idle · waiting on lead'
-        : 'idle · waiting for a message'
+        ? 'waiting on lead'
+        : 'waiting for a message'
     case 'waiting':
       return 'waiting on background work'
     case 'pending':
@@ -335,6 +335,7 @@ async function refreshAgents($: Api) {
     status: a.status,
     description: a.description,
     parentId: a.parentId,
+    startTime: a.startTime,
   }))
   const before = await read($, agents)
   if (JSON.stringify(before) !== JSON.stringify(rows)) await update($, agents, () => rows)
@@ -393,21 +394,49 @@ export function phaseOf(
   return { label: 'ready to merge', color: 'success' }
 }
 
-const STATUS: Record<string, { mark: string; color: ThemeKey }> = {
-  running: { mark: '●', color: 'success' },
-  pending: { mark: '…', color: 'subtle' },
-  waiting: { mark: '◐', color: 'warning' },
-  idle: { mark: '○', color: 'subtle' },
-  completed: { mark: '✓', color: 'subtle' },
-  failed: { mark: '✗', color: 'error' },
-  killed: { mark: '✗', color: 'subtle' },
+/**
+ * Row marks, as Claude Code's agent view draws its sessions: yellow `✻` waits on
+ * you, `✽` in Claude's color works, a dim `✻` is idle, and a finished row says how
+ * it ended.
+ */
+const MARK = {
+  need: { mark: '✻', color: 'warning' },
+  working: { mark: '✽', color: 'claude' },
+  idle: { mark: '✻', color: 'subtle' },
+} as const satisfies Record<string, { mark: string; color: ThemeKey }>
+
+export function doneMark(a: AgentRow, phase: { label: string }): { mark: string; color: ThemeKey } {
+  if (phase.label === 'merged') return { mark: '✓', color: 'success' }
+  if (a.status === 'failed') return { mark: '✗', color: 'error' }
+  return { mark: '✓', color: 'subtle' }
 }
 
-const CHECK: Record<CheckState, { mark: string; color: ThemeKey }> = {
-  pass: { mark: '✓', color: 'success' },
-  fail: { mark: '✗', color: 'error' },
-  pending: { mark: '…', color: 'warning' },
-  none: { mark: '–', color: 'subtle' },
+/** A PR's number in agent view's colors: merged purple, passing green, draft or closed grey, else yellow. */
+export function prColor(pr: PrRow): ThemeKey {
+  if (pr.state === 'MERGED') return 'merged'
+  if (pr.state === 'CLOSED' || pr.isDraft) return 'subtle'
+  const isPassing = pr.ci !== 'fail' && pr.ci !== 'pending' && pr.gate === 'pass' && !pr.hasConflicts
+  return isPassing ? 'success' : 'warning'
+}
+
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * What waits on you, as the row's second line: the question itself, `Ready to
+ * merge` (the PR's number sits beside it), else the need as it reads.
+ */
+export function needLabel(need: string): string {
+  if (/^#\d+ ready to merge$/.test(need)) return 'Ready to merge'
+  return capital(need.replace(/^asks you: /, ''))
+}
+
+/** How long ago, as agent view shows a session's age: `40s`, `12m`, `3h`, `2d`. */
+export function age(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  if (s < 60) return `${s}s`
+  if (s < 3600) return `${Math.floor(s / 60)}m`
+  if (s < 86_400) return `${Math.floor(s / 3600)}h`
+  return `${Math.floor(s / 86_400)}d`
 }
 
 // ---------- plan usage ----------
@@ -419,9 +448,9 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 /** What each window is called on claude.ai's usage page, and the order they take. */
 const WINDOW: Record<string, { label: string; order: number }> = {
-  five_hour: { label: 'Current session', order: 0 },
-  seven_day: { label: 'This week', order: 1 },
-  spend_limit: { label: 'Spend limit', order: 2 },
+  five_hour: { label: 'Session', order: 0 },
+  seven_day: { label: 'Week', order: 1 },
+  spend_limit: { label: 'Spend', order: 2 },
 }
 
 const windowLabel = (kind: string) => WINDOW[kind]?.label ?? kind.replace(/_/g, ' ')
@@ -439,19 +468,8 @@ export function clockTime(at: Date): string {
   return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-/** `Resets at 8:10 PM` within the day, else `Resets Saturday 12:00 PM`. */
-export function resetLine(resetsAt: string | undefined, now: number): string | undefined {
-  if (!resetsAt) return undefined
-  const at = new Date(resetsAt)
-  if (Number.isNaN(at.getTime())) return undefined
-  if (at.getTime() <= now) return 'Resetting now'
-  return at.getTime() - now < DAY_MS
-    ? `Resets at ${clockTime(at)}`
-    : `Resets ${DAYS[at.getDay()]} ${clockTime(at)}`
-}
-
-/** `56% used`; one decimal only below 10, where it still says something. */
-export const percentLabel = (p: number) => `${p < 10 ? Math.round(p * 10) / 10 : Math.round(p)}% used`
+/** `56%`; one decimal only below 10, where it still says something. */
+export const percentShort = (p: number) => `${p < 10 ? Math.round(p * 10) / 10 : Math.round(p)}%`
 
 /** Blue while there is room, amber from 75%, red from 90%. */
 export const barColor = (p: number): ThemeKey => (p >= 90 ? 'error' : p >= 75 ? 'warning' : 'suggestion')
@@ -472,15 +490,12 @@ export function paceLine(week: UsageWindow | undefined, now: number): { text: st
   if (Number.isNaN(reset) || reset <= now) return undefined
   const gone = now - (reset - WEEK_MS)
   if (gone < 6 * HOUR_MS) return undefined
-  const day = DAYS[new Date(reset).getDay()]
-  if (week.percentUsed >= 100) return { text: `Weekly limit reached. It resets ${day}.`, isAhead: true }
+  if (week.percentUsed >= 100) return { text: `limit reached`, isAhead: true }
   const projected = (week.percentUsed / gone) * WEEK_MS
-  if (projected <= 100) {
-    return { text: `On track. You should reach ${day}'s reset with room to spare.`, isAhead: false }
-  }
+  if (projected <= 100) return { text: 'on track', isAhead: false }
   const hitsAt = new Date(now + ((100 - week.percentUsed) / week.percentUsed) * gone)
-  const when = hitsAt.getTime() - now < DAY_MS ? clockTime(hitsAt) : `${DAYS[hitsAt.getDay()]} ${clockTime(hitsAt)}`
-  return { text: `At this pace you'll hit the weekly limit ${when}, before ${day}'s reset.`, isAhead: true }
+  const when = hitsAt.getTime() - now < DAY_MS ? clockTime(hitsAt) : `${(DAYS[hitsAt.getDay()] ?? '').slice(0, 3)} ${clockTime(hitsAt)}`
+  return { text: `limit by ${when}`, isAhead: true }
 }
 
 const sameUsage = (a: UsageWindow[], b: UsageWindow[]) => JSON.stringify(a) === JSON.stringify(b)
@@ -703,14 +718,68 @@ export const register: Register = on => {
       })
       .sort((x, y) => x.group - y.group || x.a.name.localeCompare(y.a.name))
 
-    // The lead's question counts once, however many teammates' PRs it names.
-    const waiting =
-      rows.filter(row => row.need && !leadAsksAbout(lead, row.pr)).length + (leadWants ? 1 : 0)
+    const isDocked = e.props.placement === 'dock'
+    const isDoneShown = state.isDoneShown === true
+    // A finished row stays out of view behind one count line, unless its conversation is on screen.
+    const done = rows.filter(row => row.group === 3)
+    const shown = rows.filter(row => row.group < 3 || isDoneShown || row.a.id === viewing)
 
+    /** One row: the mark and name, its age; then what it does or asks, and its PR. */
+    const teammateRow = ({ a, pr, phase, act, need, group }: (typeof rows)[number]) => {
+      const inPane = a.id.includes('@')
+      const helpers = all.filter(s => s.parentId === a.id && isLive(s)).length
+      const mark = need ? MARK.need : group === 3 ? doneMark(a, phase) : isLive(a) ? MARK.working : MARK.idle
+      const doing = inPane ? 'working in its own tmux pane' : nowLine(a, act, now)
+      const more = helpers > 0 ? ` · ${helpers} agent${helpers > 1 ? 's' : ''}` : ''
+      return (
+        <Box flexDirection="column">
+          <Box>
+            <Box flexGrow={1} flexShrink={1}>
+              <Text color={mark.color}>{mark.mark} </Text>
+              {inPane ? (
+                <Text bold wrap="truncate-end">{a.name}</Text>
+              ) : (
+                <Button key={`view-${a.id}`} plain onPress={() => quietly($.ui.view({ agentId: a.id }))}>
+                  <Text bold inverse={viewing === a.id} wrap="truncate-end">{a.name}</Text>
+                </Button>
+              )}
+            </Box>
+            {group < 3 && a.startTime ? (
+              <Box flexShrink={0} marginLeft={1}>
+                <Text dimColor>{age(now - a.startTime)}</Text>
+              </Box>
+            ) : null}
+          </Box>
+          <Box>
+            <Box flexGrow={1} flexShrink={1}>
+              {need ? (
+                <Text color="warning" wrap="truncate-end">{'  '}{needLabel(need)}</Text>
+              ) : group === 3 ? (
+                <Text color={phase.color} wrap="truncate-end">{'  '}{capital(phase.label)}</Text>
+              ) : (
+                <Text wrap="truncate-end">
+                  <Text color={phase.color}>{'  '}{capital(phase.label)}</Text>
+                  <Text dimColor> · {doing}{more}</Text>
+                </Text>
+              )}
+            </Box>
+            {pr ? (
+              <Box flexShrink={0} marginLeft={1}>
+                <Text color={prColor(pr)}>#{pr.number}</Text>
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
+      )
+    }
+
+    const leadMark = leadWants ? MARK.need : lead && lead.kind !== 'idle' ? MARK.working : MARK.idle
+    const leadDoing = lead && lead.kind !== 'idle' ? activityLine(lead, now) : 'idle'
+    const leadMore = leadAgents.length > 0 ? ` · ${leadAgents.length} agent${leadAgents.length > 1 ? 's' : ''}` : ''
     const leadBlock = (
-      <Box flexDirection="column" marginBottom={1}>
+      <Box flexDirection="column">
         <Box>
-          {leadWants ? <Text color="warning" bold>! </Text> : null}
+          <Text color={leadMark.color}>{leadMark.mark} </Text>
           {viewing ? (
             <Button key="view-lead" plain onPress={() => quietly($.ui.view({}))}>
               <Text bold>lead</Text>
@@ -718,117 +787,105 @@ export const register: Register = on => {
           ) : (
             <Text bold inverse>lead</Text>
           )}
-          <Text dimColor>
-            {leadAgents.length > 0
-              ? `  ${leadAgents.length} agent${leadAgents.length > 1 ? 's' : ''} running`
-              : ''}
-          </Text>
         </Box>
-        <Text dimColor={!leadWants} color={leadWants ? 'warning' : undefined} wrap="truncate-end">
-          {'  '}
-          {leadWants ?? (lead && lead.kind !== 'idle' ? activityLine(lead, now) : 'idle')}
-        </Text>
-        {leadAgents.map(s => (
-          <Text dimColor wrap="truncate-end">{'  · '}{s.description}</Text>
-        ))}
+        {leadWants ? (
+          <Text color="warning" wrap="truncate-end">{'  '}{needLabel(leadWants)}</Text>
+        ) : (
+          <Text dimColor wrap="truncate-end">{'  '}{capital(leadDoing)}{leadMore}</Text>
+        )}
       </Box>
     )
 
-    // Plan usage, at the foot: claude.ai's usage page in the panel's width.
+    // The project at a glance: its name and how many teammates' PRs are merged. It
+    // gives way first where the pane is short, so the rows stay in view.
+    const merged = rows.filter(row => row.phase.label === 'merged').length
+    const isRoomy = e.props.scroll.bodyRows >= shown.length * 2 + 12
     const barWidth = Math.max(10, e.props.bodyColumns - 1)
+    const bar = barCells(rows.length > 0 ? (merged / rows.length) * 100 : 0, barWidth)
+    const header =
+      rows.length > 0 && isRoomy ? (
+        <Box flexDirection="column" marginBottom={1}>
+          <Box>
+            <Box flexGrow={1} flexShrink={1}>
+              <Text bold wrap="truncate-end">{baseName(state.repoDir) || 'team'}</Text>
+            </Box>
+            <Box flexShrink={0} marginLeft={1}>
+              <Text dimColor>{merged} of {rows.length} merged</Text>
+            </Box>
+          </Box>
+          <Box>
+            <Text color="success">{'━'.repeat(bar.used)}</Text>
+            <Text color="subtle">{'━'.repeat(bar.left)}</Text>
+          </Box>
+        </Box>
+      ) : null
+
+    // Plan usage, one line at the foot: each window's share, and the week's pace.
     const isAccountFresh = state.usageAt !== undefined && now - state.usageAt < ACCOUNT_FRESH_MS
     const pace = paceLine(windows.find(w => w.kind === 'seven_day'), now)
     const usageBlock = (
       <Box flexDirection="column" marginTop={1}>
-        <Text dimColor>{'─'.repeat(barWidth)}</Text>
-        <Text bold>Your usage</Text>
+        {windows.length === 0 ? (
+          <Text dimColor wrap="truncate-end">No usage reading yet.</Text>
+        ) : (
+          <Text wrap="truncate-end">
+            {orderWindows(windows).map((w, i) => (
+              <Text>
+                <Text dimColor>{i > 0 ? ' · ' : ''}{windowLabel(w.kind)} </Text>
+                <Text color={w.percentUsed >= 75 ? barColor(w.percentUsed) : undefined}>{percentShort(w.percentUsed)}</Text>
+              </Text>
+            ))}
+            {pace ? (
+              <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead}> · {pace.text}</Text>
+            ) : null}
+          </Text>
+        )}
         {state.usageError && !isAccountFresh ? (
           <Text dimColor wrap="wrap">
-            Account usage unavailable ({state.usageError}): showing this session's figures.
+            Account usage unavailable ({state.usageError}): this session's figures.
           </Text>
         ) : null}
-        {windows.length === 0 ? <Text dimColor wrap="wrap">No reading yet.</Text> : null}
-        {pace ? (
-          <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead} wrap="wrap">
-            {pace.text}
-          </Text>
-        ) : null}
-        {orderWindows(windows).map(w => {
-          const bar = barCells(w.percentUsed, barWidth)
-          const reset = resetLine(w.resetsAt, now)
-          return (
-            <Box flexDirection="column" marginTop={1}>
-              <Box justifyContent="space-between">
-                <Text>{windowLabel(w.kind)}</Text>
-                <Text dimColor>{percentLabel(w.percentUsed)}</Text>
-              </Box>
-              <Box>
-                <Text color={barColor(w.percentUsed)}>{'━'.repeat(bar.used)}</Text>
-                <Text color="subtle">{'━'.repeat(bar.left)}</Text>
-              </Box>
-              {reset ? <Text dimColor>{reset}</Text> : null}
-            </Box>
-          )
-        })}
       </Box>
     )
 
-    // Docked, the panel fills the pane's height so usage sits flush at the foot;
-    // inline, the frame fits the tree, so it stays right under the rows.
-    const isDocked = e.props.placement === 'dock'
+    const needsYou = shown.filter(row => row.group === 0)
+    const others = shown.filter(row => row.group === 1 || row.group === 2)
+    const doneShown = shown.filter(row => row.group === 3)
 
     return (
       <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined}>
-        {waiting > 0 ? (
-          <Box marginBottom={1}>
-            <Text color="warning" bold>
-              ! {waiting} need{waiting === 1 ? 's' : ''} you
-            </Text>
+        {header}
+        {leadWants || needsYou.length > 0 ? (
+          <Box flexDirection="column" marginBottom={1}>
+            {leadWants ? leadBlock : null}
+            {needsYou.map(teammateRow)}
           </Box>
         ) : null}
-        {leadWants ? leadBlock : null}
 
         {rows.length === 0 && <Text dimColor>No teammates yet.</Text>}
-        {rows.map(({ a, pr, phase, act, need }) => {
-          const status = need
-            ? { mark: '!', color: 'warning' as ThemeKey }
-            : (STATUS[a.status] ?? { mark: '?', color: 'subtle' as ThemeKey })
-          const inPane = a.id.includes('@')
-          const helpers = all.filter(s => s.parentId === a.id && isLive(s)).length
-          return (
-            <Box flexDirection="column" marginBottom={1}>
-              <Box>
-                <Text color={status.color} bold={Boolean(need)}>{status.mark} </Text>
-                {inPane ? (
-                  <Text bold>{a.name}</Text>
-                ) : (
-                  <Button key={`view-${a.id}`} plain onPress={() => quietly($.ui.view({ agentId: a.id }))}>
-                    <Text bold inverse={viewing === a.id}>{a.name}</Text>
-                  </Button>
-                )}
-                <Text>  </Text>
-                <Text color={phase.color}>{phase.label}</Text>
-              </Box>
-              <Text dimColor={!need} color={need ? 'warning' : undefined} wrap="truncate-end">
-                {'  '}
-                {need ?? (inPane ? 'working in its own tmux pane' : nowLine(a, act, now))}
-                {helpers > 0 ? ` · ${helpers} agent${helpers > 1 ? 's' : ''}` : ''}
-              </Text>
-              {pr ? (
-                <Box>
-                  <Text dimColor>{'  '}#{pr.number} {pr.isDraft ? 'draft' : pr.state.toLowerCase()} · CI </Text>
-                  <Text color={CHECK[pr.ci].color}>{CHECK[pr.ci].mark}</Text>
-                  <Text dimColor> · gate </Text>
-                  <Text color={CHECK[pr.gate].color}>{CHECK[pr.gate].mark}</Text>
-                  {pr.hasConflicts ? <Text color="error"> · conflicts</Text> : null}
-                  {pr.gateNote ? <Text dimColor wrap="truncate-end"> {pr.gateNote}</Text> : null}
-                </Box>
-              ) : null}
-            </Box>
-          )
-        })}
+        {others.length > 0 ? (
+          <Box flexDirection="column" marginBottom={1}>
+            {others.map(teammateRow)}
+          </Box>
+        ) : null}
 
         {leadWants ? null : leadBlock}
+
+        {done.length > 0 ? (
+          <Box marginTop={1}>
+            <Button
+              key="toggle-done"
+              plain
+              onPress={() => quietly(update($, board, b => ({ ...b, isDoneShown: !isDoneShown })))}
+            >
+              <Text>
+                <Text color="success">✓ </Text>
+                <Text dimColor>{done.length} done {isDoneShown ? '‹' : '›'}</Text>
+              </Text>
+            </Button>
+          </Box>
+        ) : null}
+        {doneShown.length > 0 ? <Box flexDirection="column" marginTop={1}>{doneShown.map(teammateRow)}</Box> : null}
 
         {state.error ? (
           <Text color="warning" wrap="truncate-end">PRs: {state.error} {' (/team repo <path>)'}</Text>
