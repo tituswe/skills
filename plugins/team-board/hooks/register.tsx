@@ -904,12 +904,25 @@ export const register: Register = on => {
     const doneShown = shown.filter(row => row.group === 3)
 
     /** A group under a dim title and its count, as agent view groups its sessions. */
+    /** A group's title row: its name on the left, its count on the right, both dim. */
+    const titleRow = (title: typeof leadBlock, count?: number) => (
+      <Box>
+        <Box flexGrow={1} flexShrink={1}>{title}</Box>
+        {count === undefined ? null : (
+          <Box flexShrink={0} marginLeft={1}>
+            <Text dimColor>{count}</Text>
+          </Box>
+        )}
+      </Box>
+    )
+
+    /** A group under its dim title and count, as agent view groups its sessions. */
     const group = (title: string, list: typeof rows, first?: typeof leadBlock) => {
       const count = list.length + (first ? 1 : 0)
       if (count === 0) return null
       return (
         <Box flexDirection="column" marginBottom={1}>
-          <Text dimColor>{title} · {count}</Text>
+          {titleRow(<Text dimColor>{title}</Text>, count)}
           {stack(list, first)}
         </Box>
       )
@@ -924,20 +937,23 @@ export const register: Register = on => {
         {group('Idle', idle)}
         {leadWants ? null : (
           <Box flexDirection="column" marginBottom={1}>
-            <Text dimColor>Lead</Text>
+            {titleRow(<Text dimColor>Lead</Text>)}
             {leadBlock}
           </Box>
         )}
 
         {done.length > 0 ? (
           <Box flexDirection="column" marginBottom={1}>
-            <Button
-              key="toggle-done"
-              plain
-              onPress={() => quietly(update($, board, b => ({ ...b, isDoneShown: !isDoneShown })))}
-            >
-              <Text dimColor>Done · {done.length} {isDoneShown ? '‹' : '›'}</Text>
-            </Button>
+            {titleRow(
+              <Button
+                key="toggle-done"
+                plain
+                onPress={() => quietly(update($, board, b => ({ ...b, isDoneShown: !isDoneShown })))}
+              >
+                <Text dimColor>Done {isDoneShown ? '‹' : '›'}</Text>
+              </Button>,
+              done.length,
+            )}
             {doneShown.length > 0 ? (
               stack(doneShown)
             ) : null}
