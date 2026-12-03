@@ -29,6 +29,8 @@ export type AgentRow = {
   status: string
   description: string
   parentId?: string
+  /** When it started, in ms since the epoch: its age on the row. */
+  startTime?: number
 }
 
 export type CheckState = 'pass' | 'fail' | 'pending' | 'none'
@@ -59,6 +61,8 @@ export type Board = {
   usageAt?: number
   /** Why the last account usage fetch failed; cleared by the next that works. */
   usageError?: string
+  /** Whether the finished teammates show their rows, or one count line. */
+  isDoneShown?: boolean
 }
 
 /** One of the account's rate-limit windows: from the account usage endpoint, else this session's last API response. */
