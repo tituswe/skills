@@ -5,6 +5,8 @@ import type { Activity, ActivityKind, AgentRow, Board, CheckState, PrRow, UsageW
 
 const PANE = 'team-board'
 const TITLE = 'Team'
+/** How every open asks for the panel. Transparent: it shares the chat's background. */
+const PANE_ARGS = { id: PANE, title: TITLE, backgroundColor: 'transparent' } as const
 /** The activity key of the session's own loop: the lead. */
 const LEAD = 'main'
 const AGENT_POLL_MS = 3_000
@@ -341,7 +343,7 @@ async function refreshAgents($: Api) {
   const state = await read($, board)
   if (!state.isAutoOpened && rows.some(isTeammate)) {
     await update($, board, b => ({ ...b, isAutoOpened: true }))
-    quietly($.ui.open({ id: PANE, title: TITLE }))
+    quietly($.ui.open(PANE_ARGS))
     quietly(refreshAccountUsage($))
   }
 }
@@ -585,14 +587,14 @@ export const register: Register = on => {
       const repoDir = run.stdout.trim()
       await update($, board, b => ({ ...b, repoDir, error: undefined }))
       await refreshPrs($)
-      await $.ui.open({ id: PANE, title: TITLE })
+      await $.ui.open(PANE_ARGS)
       return { text: `Team panel PRs now come from ${repoDir}.` }
     }
     if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
       await $.ui.close({ id: PANE })
       return { text: 'Team panel closed.' }
     }
-    const opened = await $.ui.open({ id: PANE, title: TITLE })
+    const opened = await $.ui.open(PANE_ARGS)
     quietly(refreshAgents($))
     quietly(refreshPrs($))
     quietly(refreshAccountUsage($))

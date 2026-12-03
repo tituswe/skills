@@ -1,6 +1,6 @@
 # Linux
 
-The Linux branch of [`/setup-dev-env`](SKILL.md), covering native Linux and WSL. The step numbers there decide the order; this file fills in the Linux parts.
+The Linux branch of [`/setup`](SKILL.md), covering native Linux and WSL. The step numbers there decide the order; this file fills in the Linux parts.
 
 Detect WSL with `grep -qi microsoft /proc/version`. Several sections split on it.
 
@@ -15,7 +15,7 @@ Shell rc file: `~/.bashrc` (if `$SHELL` is zsh, `~/.zshrc`).
 
 ## Install
 
-Use the distro's package manager: `apt` (Debian/Ubuntu), `dnf` (Fedora), `pacman` (Arch). Install `tmux`, `git`, `curl`, and the extra package above. `sudo` will usually need a password, so hand it over: `! sudo apt update && sudo apt install -y tmux git curl`.
+Use the distro's package manager: `apt` (Debian/Ubuntu), `dnf` (Fedora), `pacman` (Arch). Install `tmux`, `git`, `curl`, and the extra package above. `sudo` will usually need a password, so hand it over: `! sudo apt update && sudo apt install -y tmux git curl`. Under Rex, drop `tmux` from both.
 
 Claude Code, if `claude` is missing: `curl -fsSL https://claude.ai/install.sh | bash`, then make sure `~/.local/bin` is on `PATH`.
 

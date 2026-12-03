@@ -119,9 +119,11 @@ test('the name whose conversation is in view is highlighted, the lead included',
 
 test('/team opens the panel, and closes it when it is open', async ($, on) => {
   let isOpen = false
+  let background: unknown
   on('command.register', () => ({ value: { command: 'team' } }))
-  on('ui.open', () => {
+  on('ui.open', ($, e) => {
     isOpen = true
+    background = e.backgroundColor
     return { value: { isPlaced: true } }
   })
   on('ui.close', () => {
@@ -140,6 +142,7 @@ test('/team opens the panel, and closes it when it is open', async ($, on) => {
 
   const opened = await $.command.run({ command: 'team', args: '', ...RUN })
   expect(isOpen).toBe(true)
+  expect(background).toBe('transparent')
   expect(JSON.stringify(opened)).toContain('Team panel opened.')
 
   const closed = await $.command.run({ command: 'team', args: '', ...RUN })

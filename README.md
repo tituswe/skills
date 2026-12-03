@@ -24,9 +24,9 @@ git clone https://github.com/tituswe/skills.git ~/.claude/skills
 claude
 ```
 
-Then type `/setup-dev-env`. It works on macOS, Linux and WSL, and sets up:
+Then type `/setup`. It works on macOS, Linux and WSL, and sets up:
 
-- tmux with Alt shortcuts. Each tab takes its Claude session's title.
+- tmux with Alt shortcuts. Each tab takes its Claude session's title. On Rex, which already does this job, tmux is skipped.
 - Claude Code with agent teams, so teammates run inside the lead's session.
 - Your `CLAUDE.md`: preferences for every session.
 - The [team-board](./plugins/team-board) panel.
@@ -81,7 +81,7 @@ Each step is also a skill you can run by itself.
 | [`/pr`](./pr) | Write a PR body a reviewer reads in 30 seconds. |
 | [`/pr-review 123`](./pr-review) | Review a PR by pillar, post inline comments, and set the merge gate. |
 | [`/writing-for-agents`](./writing-for-agents) | Write skills, `CLAUDE.md` or `AGENTS.md`. |
-| [`/setup-dev-env`](./setup-dev-env) | Set up a new machine. |
+| [`/setup`](./setup) | Set up a new machine. |
 
 To make the gate block merges, require the `pr-review` status check in the repo's branch protection.
 
