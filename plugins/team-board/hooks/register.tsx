@@ -852,7 +852,7 @@ export const register: Register = on => {
     // once something is merged in a repo; it gives way first where the pane is short.
     const merged = rows.filter(row => row.phase.label === 'merged').length
     // A row takes its two lines and the blank after it; each group adds a title.
-    const isRoomy = e.props.scroll.bodyRows >= shown.length * 3 + 16
+    const isRoomy = e.props.scroll.bodyRows >= shown.length * 3 + 17
     const barWidth = Math.max(10, e.props.bodyColumns - (isDocked ? 2 : 1))
     const bar = barCells(rows.length > 0 ? (merged / rows.length) * 100 : 0, barWidth)
     const header =
@@ -929,7 +929,13 @@ export const register: Register = on => {
     }
 
     return (
-      <Box flexDirection="column" minHeight={isDocked ? e.props.scroll.bodyRows : undefined} paddingLeft={isDocked ? 1 : 0}>
+      <Box
+        flexDirection="column"
+        minHeight={isDocked ? e.props.scroll.bodyRows : undefined}
+        // Docked: a column clear of the divider, a line clear of the close mark.
+        paddingLeft={isDocked ? 1 : 0}
+        paddingTop={isDocked ? 1 : 0}
+      >
         {header}
         {group('Needs you', needsYou, leadWants ? leadBlock : undefined)}
         {rows.length === 0 && <Text dimColor>No teammates yet.</Text>}

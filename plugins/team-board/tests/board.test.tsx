@@ -765,6 +765,9 @@ test('work with no ticket ID is working, not coding; idle and done rows take one
   expect(await text(/^Lead$/)).toBe('Lead')
   expect((await ui.find({ type: 'Text', text: /^Working/ }))?.props.dimColor).toBe(true)
   expect((await ui.findAll({ type: 'Box' })).some(box => box.props.gap === 1)).toBe(false)
+  // Docked, a line clear of the close mark and a column clear of the divider.
+  const root = await ui.find({ type: 'Box' })
+  expect([root?.props.paddingTop, root?.props.paddingLeft]).toEqual([1, 1])
   expect(await text(/waiting for a message/)).toBeUndefined()
   expect(await text(/^PRs:/)).toBeUndefined()
   expect(await text(/merged$/)).toBeUndefined() // no repo: no header
