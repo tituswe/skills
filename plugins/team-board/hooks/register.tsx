@@ -885,7 +885,7 @@ export const register: Register = on => {
         </Box>
       ) : null
 
-    // Plan usage at the foot, a line per window: its share, when it resets, and the week's pace.
+    // Plan usage at the foot, a line per window: its share on the left, when it resets on the right.
     const isAccountFresh = state.usageAt !== undefined && now - state.usageAt < ACCOUNT_FRESH_MS
     const pace = paceLine(windows.find(w => w.kind === 'seven_day'), now)
     const ordered = orderWindows(windows)
@@ -898,16 +898,23 @@ export const register: Register = on => {
             const reset = resetLine(w, now)
             const isLast = i === ordered.length - 1
             return (
-              <Text wrap="truncate-end">
-                <Text dimColor>{windowLabel(w.kind)} </Text>
-                <Text color={w.percentUsed >= 75 ? barColor(w.percentUsed) : undefined}>{percentShort(w.percentUsed)}</Text>
-                {reset ? <Text dimColor> · {reset}</Text> : null}
-                {pace && w.kind === 'seven_day' ? (
-                  <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead}> · {pace.text}</Text>
+              <Box>
+                <Box flexGrow={1} flexShrink={1}>
+                  <Text wrap="truncate-end">
+                    <Text dimColor>{windowLabel(w.kind)} </Text>
+                    <Text color={w.percentUsed >= 75 ? barColor(w.percentUsed) : undefined}>{percentShort(w.percentUsed)}</Text>
+                    {/* Only a warning: the week runs out before it resets. */}
+                    {pace?.isAhead && w.kind === 'seven_day' ? <Text color="warning"> {pace.text}</Text> : null}
+                    {/* The account could not be read: these figures are this session's alone. */}
+                    {isLast && state.usageError && !isAccountFresh ? <Text dimColor> this session only</Text> : null}
+                  </Text>
+                </Box>
+                {reset ? (
+                  <Box flexShrink={0} marginLeft={1}>
+                    <Text dimColor>{reset}</Text>
+                  </Box>
                 ) : null}
-                {/* The account could not be read: these figures are this session's alone. */}
-                {isLast && state.usageError && !isAccountFresh ? <Text dimColor> · this session only</Text> : null}
-              </Text>
+              </Box>
             )
           })
         )}

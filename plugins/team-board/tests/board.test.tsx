@@ -578,12 +578,13 @@ test('the panel shows plan usage at its foot, and follows the engine\'s measurem
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
-  // A line per window: `Session 56% · resets 8:10 PM`, `Week 40% · resets Sat 9:00 AM`.
+  // A line per window: `Session 56%` on the left, `resets Sat 9:00 AM` on the right.
   expect(await text(/^Session $/)).toBe('Session ')
   expect(await text(/^56%$/)).toBe('56%')
   expect(await text(/^Week $/)).toBe('Week ')
   expect(await text(/^40%$/)).toBe('40%')
-  expect(await text(/^ · resets \w{3} \d{1,2}:\d{2} [AP]M$/)).toMatch(/resets/)
+  expect(await text(/^resets \w{3} \d{1,2}:\d{2} [AP]M$/)).toMatch(/^resets/)
+  expect(await text(/on track/)).toBeUndefined()
   await ui.unmount()
 
   await $.session.measure({
@@ -676,7 +677,7 @@ test('when the account usage fails, the session figures stand in and the panel s
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
   expect(await text(/^50%$/)).toBe('50%')
-  expect(await text(/^ · this session only$/)).toBe(' · this session only')
+  expect(await text(/^ this session only$/)).toBe(' this session only')
   await ui.unmount()
 })
 
