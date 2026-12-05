@@ -26,7 +26,8 @@ A Claude Code panel beside the chat that shows your agent team at a glance: who 
 
  Done ›                                           1
 
- Session 56% · Week 40% · on track
+ Session 56%                         resets 8:10 PM
+ Week 40%                        resets Sat 9:00 AM
 ```
 
 ## What it shows
@@ -43,7 +44,7 @@ A Claude Code panel beside the chat that shows your agent team at a glance: who 
 - **The lead**: its own activity and how many subagents it runs (review pillars).
 - **The header**: the repo's name and how many teammates' PRs are merged, once one is. It gives way on a short pane so the rows stay in view.
 - **Outside a git repo** the panel looks up no PRs and shows no error.
-- **Your usage**, at the foot: the current session (5-hour) and this week's (7-day) limits on one line, and this week's pace: `on track`, or when you'd hit the limit. A share from 75% turns yellow, from 90% red. While the panel is open it asks your account every 60 s, and up to every 15 s while a session is working, so it counts usage from every terminal, claude.ai and the apps. The request goes through Claude Code's own sign-in: the panel never sees your token. That account endpoint is undocumented; if it fails, the panel shows this session's own figures, marked `this session only`, which update after each reply. Claude subscriptions only.
+- **Your usage**, at the foot: the current session (5-hour) and this week's (7-day) limits, a line each, with the time it resets on the right. If this week's pace runs out before the reset, a yellow `limit by Thu 3:20 PM` (or `limit reached`) follows the week's share. A share from 75% turns yellow, from 90% red. While the panel is open it asks your account every 60 s, and up to every 15 s while a session is working, so it counts usage from every terminal, claude.ai and the apps. The request goes through Claude Code's own sign-in: the panel never sees your token. That account endpoint is undocumented; if it fails, the panel shows this session's own figures, marked `this session only`, which update after each reply. Claude subscriptions only.
 
 Teammates must run in-process (`"teammateMode": "in-process"` in `~/.claude/settings.json`). A teammate in a tmux pane of its own shows only working or idle.
 
