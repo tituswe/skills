@@ -58,8 +58,8 @@ Rex is a terminal app that is its own multiplexer: tabs, panes, and sessions tha
 
    | Keys | Expect |
    |---|---|
-   | Start `claude` and give it a task, then `/team` | the team panel opens beside the chat, on the chat's own background; `/team` again closes it |
-   | `/team`, then Alt+E, then Esc | Alt+E puts the keyboard on the panel; Esc returns to the prompt |
+   | Start `claude` and give it a task, then `/sidebar` | the team panel opens beside the chat, on the chat's own background; `/sidebar` again closes it |
+   | `/sidebar`, then Alt+E, then Esc | Alt+E puts the keyboard on the panel; Esc returns to the prompt |
 
    *tmux only:*
 

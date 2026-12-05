@@ -13,10 +13,3 @@ rex/
 
 # Type files Claude Code writes beside a plugin it loads
 plugins/*/.claude-plugin/types/
-
-# leaf skills (installed by `leaf agent setup`)
-/leaf/
-/leaf-plan/
-/leaf-review/
-/leaf-config/
-/leaf-sim/
