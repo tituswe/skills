@@ -523,9 +523,21 @@ export function paceLine(week: UsageWindow | undefined, now: number): { text: st
   const projected = (week.percentUsed / gone) * WEEK_MS
   if (projected <= 100) return { text: 'on track', isAhead: false }
   const hitsAt = new Date(now + ((100 - week.percentUsed) / week.percentUsed) * gone)
-  const isToday = hitsAt.toDateString() === new Date(now).toDateString()
-  const when = isToday ? clockTime(hitsAt) : `${(DAYS[hitsAt.getDay()] ?? '').slice(0, 3)} ${clockTime(hitsAt)}`
-  return { text: `limit by ${when}`, isAhead: true }
+  return { text: `limit by ${dayTime(hitsAt, now)}`, isAhead: true }
+}
+
+/** `8:10 PM` today, else `Sat 9:00 AM`. */
+export function dayTime(at: Date, now: number): string {
+  const isToday = at.toDateString() === new Date(now).toDateString()
+  return isToday ? clockTime(at) : `${(DAYS[at.getDay()] ?? '').slice(0, 3)} ${clockTime(at)}`
+}
+
+/** When a window resets: `resets 8:10 PM`. Nothing once that time has passed. */
+export function resetLine(w: UsageWindow, now: number): string | undefined {
+  if (!w.resetsAt) return undefined
+  const at = new Date(w.resetsAt)
+  if (Number.isNaN(at.getTime()) || at.getTime() <= now) return undefined
+  return `resets ${dayTime(at, now)}`
 }
 
 const sameUsage = (a: UsageWindow[], b: UsageWindow[]) => JSON.stringify(a) === JSON.stringify(b)
@@ -873,27 +885,31 @@ export const register: Register = on => {
         </Box>
       ) : null
 
-    // Plan usage, one line at the foot: each window's share, and the week's pace.
+    // Plan usage at the foot, a line per window: its share, when it resets, and the week's pace.
     const isAccountFresh = state.usageAt !== undefined && now - state.usageAt < ACCOUNT_FRESH_MS
     const pace = paceLine(windows.find(w => w.kind === 'seven_day'), now)
+    const ordered = orderWindows(windows)
     const usageBlock = (
       <Box flexDirection="column" marginTop={1}>
         {windows.length === 0 ? (
           <Text dimColor wrap="truncate-end">No usage reading yet.</Text>
         ) : (
-          <Text wrap="truncate-end">
-            {orderWindows(windows).map((w, i) => (
-              <Text>
-                <Text dimColor>{i > 0 ? ' · ' : ''}{windowLabel(w.kind)} </Text>
+          ordered.map((w, i) => {
+            const reset = resetLine(w, now)
+            const isLast = i === ordered.length - 1
+            return (
+              <Text wrap="truncate-end">
+                <Text dimColor>{windowLabel(w.kind)} </Text>
                 <Text color={w.percentUsed >= 75 ? barColor(w.percentUsed) : undefined}>{percentShort(w.percentUsed)}</Text>
+                {reset ? <Text dimColor> · {reset}</Text> : null}
+                {pace && w.kind === 'seven_day' ? (
+                  <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead}> · {pace.text}</Text>
+                ) : null}
+                {/* The account could not be read: these figures are this session's alone. */}
+                {isLast && state.usageError && !isAccountFresh ? <Text dimColor> · this session only</Text> : null}
               </Text>
-            ))}
-            {pace ? (
-              <Text color={pace.isAhead ? 'warning' : undefined} dimColor={!pace.isAhead}> · {pace.text}</Text>
-            ) : null}
-            {/* The account could not be read: these figures are this session's alone. */}
-            {state.usageError && !isAccountFresh ? <Text dimColor> · this session only</Text> : null}
-          </Text>
+            )
+          })
         )}
       </Box>
     )

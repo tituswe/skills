@@ -3,7 +3,7 @@ import type { AgentInfo } from 'claude-code'
 
 import {
   activityLine, age, askLine, questionOf, asksAbout, barCells, clockTime, endsInQuestion, groupOf, leadNeed, mergePrs, needLabel, nowLine,
-  orderWindows, paceLine, parseAccountUsage, parsePrs, percentShort, phaseOf, prColor, prFor, prsNamed, teammateNeed,
+  orderWindows, paceLine, parseAccountUsage, parsePrs, percentShort, phaseOf, prColor, prFor, prsNamed, resetLine, teammateNeed,
 } from '../hooks/register'
 import type { Activity, PrRow } from '../types'
 import type { AgentRow } from '../types'
@@ -540,6 +540,15 @@ test('plan usage: reset times, percentages, bars and the weekly pace', () => {
   expect(paceLine({ kind: 'seven_day', percentUsed: 2, resetsAt: fresh }, now)).toBeUndefined()
 })
 
+test('a window says when it resets: the time today, else the day and time', () => {
+  const now = new Date(2026, 11, 5, 14, 0).getTime()
+  const at = (d: Date) => ({ kind: 'five_hour', percentUsed: 10, resetsAt: d.toISOString() })
+  expect(resetLine(at(new Date(2026, 11, 5, 20, 10)), now)).toBe('resets 8:10 PM')
+  expect(resetLine(at(new Date(2026, 11, 8, 9, 0)), now)).toBe('resets Tue 9:00 AM')
+  expect(resetLine(at(new Date(2026, 11, 5, 13, 0)), now)).toBeUndefined()
+  expect(resetLine({ kind: 'five_hour', percentUsed: 10 }, now)).toBeUndefined()
+})
+
 test('the panel shows plan usage at its foot, and follows the engine\'s measurements', async ($, on) => {
   const inFiveHours = new Date(Date.now() + 2 * 3_600_000).toISOString()
   const inThreeDays = new Date(Date.now() + 3 * 86_400_000).toISOString()
@@ -569,11 +578,12 @@ test('the panel shows plan usage at its foot, and follows the engine\'s measurem
 
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
-  // One line: `Session 56% · Week 40%`, and the week's pace when there is one.
+  // A line per window: `Session 56% · resets 8:10 PM`, `Week 40% · resets Sat 9:00 AM`.
   expect(await text(/^Session $/)).toBe('Session ')
   expect(await text(/^56%$/)).toBe('56%')
-  expect(await text(/^ · Week $/)).toBe(' · Week ')
+  expect(await text(/^Week $/)).toBe('Week ')
   expect(await text(/^40%$/)).toBe('40%')
+  expect(await text(/^ · resets \w{3} \d{1,2}:\d{2} [AP]M$/)).toMatch(/resets/)
   await ui.unmount()
 
   await $.session.measure({
