@@ -13,16 +13,23 @@ You are the **lead**. You plan with the user, cut the plan into tickets, then ru
 ## 1. Check the ground
 
 - Agent teams on, in-process (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, `teammateMode: in-process` in `~/.claude/settings.json`), so teammates run inside this session.
-- The `team-board` plugin installed (`claude plugin list`), so `/team` shows each teammate's activity, PR and gate beside the chat.
+- The `team-board` plugin installed (`claude plugin list`), so `/sidebar` shows each teammate's activity, PR and gate beside the chat.
 - In a git repo with an `origin` remote, and `gh auth status` passes.
 
 Done when all pass. Otherwise name what is missing, point to `/setup`, and stop.
+
+Also note whether you have **leaf panes**: `leaf version` succeeds and this session runs in Rex (`$REX_BLOCK` set) or tmux (`$TMUX` set). Optional. With them, the user reviews the spec and each PR in leaf, beside the chat. Without them, both happen in chat.
 
 ## 2. Plan
 
 Run the `grilling` and `domain-modeling` skills together (this is `grill-with-docs`; it can only be typed by the user, so call its two skills directly). Grill until the frontier is empty and the user confirms a shared understanding.
 
-Then write the **spec**: problem, requirements, non-goals and the decisions taken, in the user's terms. Save it where the tracker keeps plans (a Linear project or a parent issue); with no tracker, in the conversation. Done when the user approves the spec and it is saved.
+Then write the **spec**: problem, requirements, non-goals and the decisions taken, in the user's terms. Get it approved:
+
+- **With leaf panes:** write it to `~/.claude/specs/<project-slug>.md`, one heading per section and one line per requirement or decision. Follow the `leaf-plan` skill: run `leaf plan <file>` and end your turn. The verdict is your next message. On `changes requested`, revise the file and run `leaf plan` again.
+- **Without:** show the spec in chat and ask for approval with `AskUserQuestion`.
+
+Then save it where the tracker keeps plans (a Linear project or a parent issue); with no tracker, in the conversation. Done when the user approves the spec and it is saved.
 
 ## 3. Ticket
 
@@ -45,6 +52,7 @@ After every change of state, show the board in one short table: ticket, title, s
 
 Every decision that waits on the user goes through `AskUserQuestion`, never a question in prose: a PR ready to merge, a PR blocked (3 review rounds with blockers open, CI failing for a reason outside the ticket, conflicts the teammate can't settle), and any teammate's question, which comes through you. The team panel shows the question and marks the teammate whose PR it names as waiting on the user.
 
+- **Show the PR first.** With leaf panes, open it beside you before asking. One PR waiting: `leaf pr <owner>/<repo>#<n>`. Several: `leaf pr`, the user's queue. In Rex, `rex split -s "${REX_SESSION:-$REX_BLOCK}" -b "$REX_BLOCK" --split=right --focus=false -- <command>` prints the pane's block ID. In tmux, `tmux split-window -h -d -P -F '#{pane_id}' '<command>'` prints the pane ID. Once the user answers, close it: `rex block close <block>` or `tmux kill-pane -t <pane>`. The user answers in the question, not with leaf's merge key, so you still do the merge and the cleanup.
 - Name the PR as `#<n>` in the question or its header (`Merge #392?`). That is how the panel finds the teammate.
 - Put the PR link, the ticket and the last review's counts in the question or the options' descriptions.
 - Recommended option first. A ready PR: `Merge (Recommended)`, `Hold`. A blocked PR: the ways forward you see, such as another round, merging as is, or parking the ticket.
