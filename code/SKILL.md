@@ -51,7 +51,15 @@ Change only what the work needs. Update the docs the change affects.
 
 Save the proof (test output, screenshots) outside the repo. Done when every "Done when" line has proof and every check is green. On red, go back to 4.
 
-## 6. Hand off
+## 6. Review
+
+Skip this step when you are a teammate (your brief names a lead): the lead reviews your PR.
+
+Otherwise, have the user review the change before you commit. Stage it all (`git add -A`) so new files show. With leaf, in Rex, tmux or Herdr, follow the `leaf-review` skill: run `leaf review --staged` and end your turn. The verdict is your next message. Without leaf, show `git diff --staged --stat` and ask for approval with `AskUserQuestion`.
+
+On `changes requested` or notes, fix each one, rerun the checks from 5, and review again. Done when the user approves.
+
+## 7. Hand off
 
 - Commit with a conventional message, with the ticket ID if there is one.
 - Stop at the local commit. Pushing and the PR are a separate step.

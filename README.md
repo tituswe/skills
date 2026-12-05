@@ -24,12 +24,13 @@ git clone https://github.com/tituswe/skills.git ~/.claude/skills
 claude
 ```
 
-Then type `/setup`. It works on macOS, Linux and WSL, and sets up:
+Then type `/setup`. It works on macOS, Linux and WSL. The first-class setup is macOS with Rex and [leaf](https://leaf.dipxsy.app); without them, everything still works in tmux and chat. It sets up:
 
 - tmux with Alt shortcuts. Each tab takes its Claude session's title. On Rex, which already does this job, tmux is skipped.
 - Claude Code with agent teams, so teammates run inside the lead's session.
 - Your `CLAUDE.md`: preferences for every session.
 - The [team-board](./plugins/team-board) panel.
+- leaf, a terminal reader and reviewer. Specs, diffs and PRs open in it beside the chat. Under Rex, leaf joins Rex's command palette.
 
 Then run `gh auth login`, and connect a tracker to Claude Code (Linear by default).
 
@@ -37,11 +38,11 @@ Then run `gh auth login`, and connect a tracker to Claude Code (Linear by defaul
 
 In the repo, start `claude` and type `/project <idea, problem or spec link>`. Claude becomes the lead. It writes no code itself.
 
-1. **Plan.** The lead grills you until every decision is made. It writes the spec, a glossary and ADRs (decision records). You approve the spec.
+1. **Plan.** The lead grills you until every decision is made. It writes the spec, a glossary and ADRs (decision records). You approve the spec, in leaf if you have it.
 2. **Ticket.** The lead cuts the spec into tickets, one PR each, and notes what blocks what. You approve the list. It files them in the tracker.
 3. **Code.** For each ticket with nothing blocking it, the lead starts a teammate, at most 3 at once. Each teammate codes in its own worktree (a separate checkout), proves the work with tests, and opens a PR.
 4. **Review.** The lead reviews each PR. The teammate fixes the findings and pushes. This repeats until the `pr-review` gate passes. After 3 rounds with blockers left, the lead asks you.
-5. **Merge.** The lead asks you to merge each clean PR. A merge unblocks the next tickets, and step 3 starts again.
+5. **Merge.** The lead opens each clean PR in leaf beside the chat, then asks you to merge it. A merge unblocks the next tickets, and step 3 starts again.
 6. **Close.** When every ticket is merged, the lead reports the final board.
 
 Each ticket moves like this:
@@ -77,7 +78,7 @@ Each step is also a skill you can run by itself.
 | [`/grill-with-docs`](./grill-with-docs) | Grill, and write the glossary and ADRs as you go. |
 | [`/domain-modeling`](./domain-modeling) | Sharpen the project's terms in `GLOSSARY.md`, and record ADRs. |
 | [`/ticket`](./ticket) | Turn a spec or description into tickets in your tracker. |
-| [`/code ABC-10`](./code) | Code one ticket in a new worktree, up to a tested local commit. |
+| [`/code ABC-10`](./code) | Code one ticket in a new worktree, up to a tested local commit you've reviewed. |
 | [`/pr`](./pr) | Write a PR body a reviewer reads in 30 seconds. |
 | [`/pr-review 123`](./pr-review) | Review a PR by pillar, post inline comments, and set the merge gate. |
 | [`/writing-for-agents`](./writing-for-agents) | Write skills, `CLAUDE.md` or `AGENTS.md`. |

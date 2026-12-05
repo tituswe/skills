@@ -1,12 +1,14 @@
 ---
 name: setup
-description: Set up a new machine with tmux (or Rex), Alt shortcuts, Claude Code settings and this skills repo. Linux (incl. WSL) or macOS.
+description: Set up a new machine with Rex or tmux, leaf, Alt shortcuts, Claude Code settings and this skills repo. macOS (Rex first) or Linux (incl. WSL).
 disable-model-invocation: true
 ---
 
 # Setup
 
-Brings a machine to the standard dev setup: tmux with Alt shortcuts, mouse copy and tabs named after their Claude session's title, tmux auto-start, Claude Code with in-process agent teams, user preferences and the team panel, a global git ignore, and the skills repo in `~/.claude/skills`. Under Rex, tmux is left out.
+Brings a machine to the standard dev setup: tmux with Alt shortcuts, mouse copy and tabs named after their Claude session's title, tmux auto-start, Claude Code with in-process agent teams, user preferences and the team panel, a global git ignore, the skills repo in `~/.claude/skills`, and leaf. Under Rex, tmux is left out.
+
+The first-class setup is macOS, Rex and leaf. Linux, other terminals (with tmux) and machines without leaf must still work: every skill falls back to chat when leaf can't open a pane.
 
 Every step is **idempotent**: check first, change only what differs, and report a step that already matches as `already done`. Back up any file before changing it (`<file>.bak-<YYYYMMDD>`).
 
@@ -14,13 +16,14 @@ When a command needs a password or a GUI (`sudo`, an installer, a terminal's pre
 
 ## Rex
 
-Rex is a terminal app that is its own multiplexer: tabs, panes, and sessions that outlive the window. tmux inside it would nest one multiplexer in another. The user runs Rex when `$REX_BLOCK` is set (Rex sets it in each of its terminals, as tmux sets `$TMUX`). Under Rex:
+Rex is a macOS terminal app that is its own multiplexer: tabs, panes, and sessions that outlive the window. The user installs the app; setup only wires it up. tmux inside it would nest one multiplexer in another. The user runs Rex when `$REX_BLOCK` is set (Rex sets it in each of its terminals, as tmux sets `$TMUX`). Under Rex:
 
 - Step 2 installs everything but tmux.
 - Step 3 is `skipped: Rex`.
 - Step 4 adds the block as usual: its `$REX_BLOCK` check keeps tmux from starting.
 - Step 5, on macOS, is the OS file's Rex entry alone: Option must send Alt, for Claude Code's Alt+E. Elsewhere it is `skipped: Rex`.
-- Step 9 shows only the check list's *Every machine* rows.
+- Step 8 also wires leaf and Claude Code into Rex.
+- Step 10 shows the check list's *Every machine* and *Rex only* rows.
 
 ## Steps
 
@@ -51,15 +54,30 @@ Rex is a terminal app that is its own multiplexer: tabs, panes, and sessions tha
    - Has other files (synced or third-party skills): `git init -b main`, `git remote add origin <url>`, `git fetch origin`, `git checkout -t origin/main` inside it. Leave the existing files in place; if a tracked path collides with one, stop and ask.
 
    Done when `git -C ~/.claude/skills status` shows branch `main` tracking `origin/main`, and `setup/SKILL.md` exists there.
-8. **Team panel.** Install the `team-board` plugin from this repo's marketplace, at the user scope: `claude plugin install team-board --marketplace tituswe/skills`. It is the panel beside the chat that shows each teammate's activity, PR and gate (see [`plugins/team-board`](../plugins/team-board/README.md)). Done when `claude plugin list` shows `team-board` enabled.
-9. **Report.** One line per step: `done`, `already done`, or `manual: <what the user must do>`. Then this check list for the user to try in a new terminal window:
+8. **leaf and Rex.** leaf is the terminal reader and reviewer the skills hand specs, diffs and PRs to. It runs on macOS and Linux.
+   - If `leaf version` fails, install it: `curl -fsSL https://leaf.dipxsy.app | sh`. Else run `leaf upgrade`.
+   - `leaf agent setup --yes`: puts leaf's skills in `~/.claude/skills` (gitignored there) and a hook that opens Claude's plans in leaf before it builds.
+   - Under Rex: `leaf rex install` (leaf in Rex's command palette) and `rex skill setup --agent claude --session-naming` (Rex's skill, and a hook that tells each session its pane and has it name the session).
+   - Outside Rex, leaf opens its panes in tmux (step 3).
+
+   Done when `leaf version` succeeds and `leaf agent setup --dry-run` reports nothing to change, and, under Rex, `rex skill status` shows Claude Code's skill and hook as `current`.
+9. **Team panel.** Install the `team-board` plugin from this repo's marketplace, at the user scope: `claude plugin install team-board --marketplace tituswe/skills`. It is the panel beside the chat that shows each teammate's activity, PR and gate (see [`plugins/team-board`](../plugins/team-board/README.md)). Done when `claude plugin list` shows `team-board` enabled.
+10. **Report.** One line per step: `done`, `already done`, or `manual: <what the user must do>`. Then this check list for the user to try in a new terminal window:
 
    *Every machine:*
 
    | Keys | Expect |
    |---|---|
-   | Start `claude` and give it a task, then `/team` | the team panel opens beside the chat, on the chat's own background; `/team` again closes it |
-   | `/team`, then Alt+E, then Esc | Alt+E puts the keyboard on the panel; Esc returns to the prompt |
+   | Start `claude` and give it a task, then `/sidebar` | the team panel opens beside the chat, on the chat's own background; `/sidebar` again closes it |
+   | `/sidebar`, then Alt+E, then Esc | Alt+E puts the keyboard on the panel; Esc returns to the prompt |
+   | In `claude`, Shift+Tab to plan mode and ask for a small plan | the plan opens in leaf beside the chat; `S` sends a verdict back |
+
+   *Rex only:*
+
+   | Keys | Expect |
+   |---|---|
+   | Cmd+Shift+P, type `Leaf` | leaf's actions show in the palette |
+   | Start `claude` in a new tab and give it a task | the tab takes a name for the task |
 
    *tmux only:*
 
