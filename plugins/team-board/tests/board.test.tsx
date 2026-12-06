@@ -859,6 +859,14 @@ test('Enter on a name shows that conversation and hands the keyboard back to the
   await ui.unmount()
   expect(calls).toEqual(['view lead'])
 
+  // The lead in view is still a name to press: Enter there hands the keys back.
+  calls.length = 0
+  isFocused = true
+  ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, isFocused: true }, surface: 'terminal' })
+  await ui.press({ key: 'view-lead' })
+  await ui.unmount()
+  expect(calls).toEqual(['view lead', 'close', 'open'])
+
   // A view the engine refuses keeps the panel and its keys.
   calls.length = 0
   isFocused = true
