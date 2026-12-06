@@ -810,3 +810,61 @@ test('one-line rows stack tight; a two-line row keeps a blank line beside it', a
   expect(margins.slice(0, 4)).toEqual([0, 1, 0, 0]) // busy-b apart from busy-a; idle-b tight under idle-a
   await ui.unmount()
 })
+
+test('Enter on a name shows that conversation and hands the keyboard back to the prompt', async ($, on) => {
+  const calls: string[] = []
+  let isOpen = false
+  let isFocused = false
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
+  on('ui.open', (_, e) => {
+    calls.push(e.focus ? 'open focused' : 'open')
+    // A pane opened again without focus comes back without the keys.
+    if (!isOpen) isFocused = Boolean(e.focus)
+    isOpen = true
+    return { value: { isPlaced: true } }
+  })
+  on('ui.close', () => {
+    calls.push('close')
+    isOpen = false
+    return { value: undefined }
+  })
+  on('ui.panes', () => ({
+    value: isOpen ? [{ id: 'team-board', title: 'Team', isShown: true, isFocused, isPlaced: true }] : [],
+  }))
+  let viewDeny: string | undefined
+  on('ui.view', (_, e) => {
+    if (viewDeny) return { value: { deny: viewDeny } }
+    calls.push(`view ${e.agentId ?? 'lead'}`)
+    return { value: {} }
+  })
+  on('agent.list', () => ({ value: AGENTS }))
+  on('clock.every', () => ({ value: undefined }))
+  on('process.run', () => ({
+    value: { exitCode: 1, stdout: '', stderr: 'not a repo', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
+
+  // Focused: the view moves, then the panel opens again without the keys.
+  let ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, isFocused: true }, surface: 'terminal' })
+  calls.length = 0
+  isFocused = true
+  await ui.press({ key: 'view-a2' })
+  await ui.unmount()
+  expect(calls).toEqual(['view a2', 'close', 'open'])
+
+  // Not focused (a click elsewhere took the keys): the view moves, the panel stays.
+  calls.length = 0
+  ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, view: { agentId: 'a2' } }, surface: 'terminal' })
+  await ui.press({ key: 'view-lead' })
+  await ui.unmount()
+  expect(calls).toEqual(['view lead'])
+
+  // A view the engine refuses keeps the panel and its keys.
+  calls.length = 0
+  isFocused = true
+  viewDeny = 'teammate stopped'
+  ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, isFocused: true }, surface: 'terminal' })
+  await ui.press({ key: 'view-a1' })
+  await ui.unmount()
+  expect(calls).toEqual([])
+})

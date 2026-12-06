@@ -562,6 +562,21 @@ export function parseAccountUsage(text: string): UsageWindow[] {
 const isPaneOpen = async ($: Api) => (await $.ui.panes()).some(pane => pane.id === PANE)
 
 /**
+ * Shows an agent's conversation (`{}`: the lead's), then hands the keyboard back
+ * to the prompt, so Enter on a name leaves you typing to that agent. The engine
+ * has no blur, so a focused panel closes and opens again without the keys.
+ * The person's focus chord (`abovePrompt:focus`, ctrl+x tab) takes it back.
+ */
+async function viewAndRelease($: Api, view: { agentId?: string }): Promise<void> {
+  const shown = await $.ui.view(view)
+  if (shown.deny) return
+  const pane = (await $.ui.panes()).find(p => p.id === PANE)
+  if (!pane?.isFocused) return
+  await $.ui.close({ id: PANE })
+  await $.ui.open(PANE_ARGS)
+}
+
+/**
  * Asks the account for its usage. The engine holds the credential: the panel gets
  * an opaque handle, never the token, and the engine signs the request.
  */
@@ -810,7 +825,7 @@ export const register: Register = on => {
               {inPane ? (
                 <Text wrap="truncate-end">{a.name}</Text>
               ) : (
-                <Button key={`view-${a.id}`} plain onPress={() => quietly($.ui.view({ agentId: a.id }))}>
+                <Button key={`view-${a.id}`} plain onPress={() => quietly(viewAndRelease($, { agentId: a.id }))}>
                   <Text bold={viewing === a.id} wrap="truncate-end">{a.name}</Text>
                 </Button>
               )}
@@ -845,7 +860,7 @@ export const register: Register = on => {
         <Box>
           <Text color={leadMark.color}>{leadMark.mark} </Text>
           {viewing ? (
-            <Button key="view-lead" plain onPress={() => quietly($.ui.view({}))}>
+            <Button key="view-lead" plain onPress={() => quietly(viewAndRelease($, {}))}>
               <Text>lead</Text>
             </Button>
           ) : (
