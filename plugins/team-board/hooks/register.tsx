@@ -789,7 +789,7 @@ export const register: Register = on => {
     // Where the focus chord (Alt+E, ctrl+x tab) lands: the first name drawn whose
     // conversation is not on screen, so Enter switches at once. That is the top
     // teammate (waiting on you first) from the lead, and the next one (or the
-    // lead) from a teammate. The lead is a name to press only while a teammate is in view.
+    // lead) from a teammate. A name already on screen is never where it lands.
     const pressable = (list: typeof shown): string[] =>
       list.filter(row => !runsInOwnPane(row.a) && row.a.id !== viewing).map(row => `view-${row.a.id}`)
     const leadKeys: string[] = viewing ? ['view-lead'] : []
@@ -880,13 +880,10 @@ export const register: Register = on => {
       <Box flexDirection="column">
         <Box>
           <Text color={leadMark.color}>{leadMark.mark} </Text>
-          {viewing ? (
-            <Button key="view-lead" plain autoFocus={focusKey === 'view-lead' || undefined} onPress={() => quietly(viewAndRelease($, {}))}>
-              <Text>lead</Text>
-            </Button>
-          ) : (
-            <Text bold>lead</Text>
-          )}
+          {/* Pressable even while in view: Enter then just hands the keys back to the prompt. */}
+          <Button key="view-lead" plain autoFocus={focusKey === 'view-lead' || undefined} onPress={() => quietly(viewAndRelease($, {}))}>
+            <Text bold={!viewing}>lead</Text>
+          </Button>
         </Box>
         {leadWants ? (
           <Text color="warning" wrap="truncate-end">{'  '}{needLabel(leadWants)}</Text>
