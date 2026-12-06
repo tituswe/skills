@@ -52,7 +52,7 @@ Teammates must run in-process (`"teammateMode": "in-process"` in `~/.claude/sett
 
 - `/sidebar` opens or closes the panel. It also opens by itself when the first teammate appears.
 - `/sidebar repo <path>` sets the repo PRs come from (default: the session's folder).
-- Focus it from the keyboard with `ctrl+x tab` (or bind `abovePrompt:focus`, e.g. to `alt+e`). `Tab` walks the names, `Enter` opens that teammate's conversation and hands the keyboard back to the prompt (focus the panel again to pick another), `Esc` returns to the prompt.
+- Focus it from the keyboard with `ctrl+x tab` (or bind `abovePrompt:focus`, e.g. to `alt+e`). The focus lands on the first name whose conversation isn't on screen: the top teammate (those waiting on you come first), or the lead while you're in a teammate's conversation with no other above. `Tab` walks the names, `Enter` opens that teammate's conversation and hands the keyboard back to the prompt (focus the panel again to pick another), `Esc` returns to the prompt.
 - The name whose conversation is on screen is highlighted, the lead's as much as any teammate's.
 
 ## Install

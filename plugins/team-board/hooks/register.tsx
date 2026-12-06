@@ -561,6 +561,9 @@ export function parseAccountUsage(text: string): UsageWindow[] {
 
 const isPaneOpen = async ($: Api) => (await $.ui.panes()).some(pane => pane.id === PANE)
 
+/** A teammate in a tmux pane of its own: its conversation can't be shown here. */
+const runsInOwnPane = (a: AgentRow): boolean => a.id.includes('@')
+
 /**
  * Shows an agent's conversation (`{}`: the lead's), then hands the keyboard back
  * to the prompt, so Enter on a name leaves you typing to that agent. The engine
@@ -783,6 +786,19 @@ export const register: Register = on => {
     const done = rows.filter(row => row.group === 3)
     const shown = rows.filter(row => row.group < 3 || isDoneShown || row.a.id === viewing)
 
+    // Where the focus chord (Alt+E, ctrl+x tab) lands: the first name drawn whose
+    // conversation is not on screen, so Enter switches at once. That is the top
+    // teammate (waiting on you first) from the lead, and the next one (or the
+    // lead) from a teammate. The lead is a name to press only while a teammate is in view.
+    const pressable = (list: typeof shown): string[] =>
+      list.filter(row => !runsInOwnPane(row.a) && row.a.id !== viewing).map(row => `view-${row.a.id}`)
+    const leadKeys: string[] = viewing ? ['view-lead'] : []
+    const focusKey: string | undefined = (
+      leadWants
+        ? [...leadKeys, ...pressable(shown)]
+        : [...pressable(shown.filter(row => row.group < 3)), ...leadKeys, ...pressable(shown.filter(row => row.group === 3))]
+    )[0]
+
     /**
      * One row, as agent view draws a session: color on the mark and the PR number
      * alone. A teammate that works or waits on you takes two lines (its name and age;
@@ -805,7 +821,7 @@ export const register: Register = on => {
     )
 
     const teammateRow = ({ a, pr, phase, act, need, group }: (typeof rows)[number]) => {
-      const inPane = a.id.includes('@')
+      const inPane = runsInOwnPane(a)
       const helpers = all.filter(s => s.parentId === a.id && isLive(s)).length
       const mark = need ? MARK.need : group === 3 ? doneMark(a, phase) : isLive(a) ? MARK.working : MARK.idle
       const isQuiet = isOneLine({ a, pr, need, group })
@@ -825,7 +841,12 @@ export const register: Register = on => {
               {inPane ? (
                 <Text wrap="truncate-end">{a.name}</Text>
               ) : (
-                <Button key={`view-${a.id}`} plain onPress={() => quietly(viewAndRelease($, { agentId: a.id }))}>
+                <Button
+                  key={`view-${a.id}`}
+                  plain
+                  autoFocus={focusKey === `view-${a.id}` || undefined}
+                  onPress={() => quietly(viewAndRelease($, { agentId: a.id }))}
+                >
                   <Text bold={viewing === a.id} wrap="truncate-end">{a.name}</Text>
                 </Button>
               )}
@@ -860,7 +881,7 @@ export const register: Register = on => {
         <Box>
           <Text color={leadMark.color}>{leadMark.mark} </Text>
           {viewing ? (
-            <Button key="view-lead" plain onPress={() => quietly(viewAndRelease($, {}))}>
+            <Button key="view-lead" plain autoFocus={focusKey === 'view-lead' || undefined} onPress={() => quietly(viewAndRelease($, {}))}>
               <Text>lead</Text>
             </Button>
           ) : (

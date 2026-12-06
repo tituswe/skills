@@ -868,3 +868,28 @@ test('Enter on a name shows that conversation and hands the keyboard back to the
   await ui.unmount()
   expect(calls).toEqual([])
 })
+
+test('focusing the panel lands on the first name not in view, so Enter switches at once', async ($, on) => {
+  on('command.register', () => ({ value: { command: 'sidebar' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('agent.list', () => ({ value: AGENTS }))
+  on('ui.panes', () => ({ value: [] }))
+  on('clock.every', () => ({ value: undefined }))
+  on('process.run', () => ({
+    value: { exitCode: 1, stdout: '', stderr: 'not a repo', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  await $.command.run({ command: 'sidebar', args: '', ...RUN })
+
+  const landsOn = async (view: { agentId?: string }) => {
+    const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, view }, surface: 'terminal' })
+    const buttons = await ui.findAll({ type: 'Button' })
+    await ui.unmount()
+    return buttons.filter(b => b.props.autoFocus).map(b => b.key)
+  }
+
+  // Working comes first: abc-479 (a1), then abc-498 (a3); then Idle abc-497 (a2); then the lead.
+  expect(await landsOn({})).toEqual(['view-a1'])
+  // In abc-479's conversation: the next name, not the one already on screen.
+  expect(await landsOn({ agentId: 'a1' })).toEqual(['view-a3'])
+  expect(await landsOn({ agentId: 'a3' })).toEqual(['view-a1'])
+})
